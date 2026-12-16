@@ -1,0 +1,42 @@
+import * as SecureStore from 'expo-secure-store';
+
+const sessionKey = 'mint-stories.session';
+
+export type Tokens = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+};
+
+/** Check the stored pair before using either credential. */
+function validTokens(value: unknown): value is Tokens {
+  if (!value || typeof value !== 'object') return false;
+  const tokens = value as Partial<Tokens>;
+  return typeof tokens.accessToken === 'string' && !!tokens.accessToken
+    && typeof tokens.refreshToken === 'string' && !!tokens.refreshToken
+    && Number.isFinite(tokens.expiresAt);
+}
+
+/** Read a session without treating device storage failures as a logout. */
+export async function readTokens(): Promise<Tokens | null> {
+  const raw = await SecureStore.getItemAsync(sessionKey);
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return validTokens(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Store both credentials together so rotation replaces the whole pair. */
+export async function saveTokens(tokens: Tokens) {
+  if (!validTokens(tokens)) throw new Error('Invalid session response.');
+  await SecureStore.setItemAsync(sessionKey, JSON.stringify(tokens));
+  return tokens;
+}
+
+/** Remove credentials rejected by the authentication service. */
+export async function clearTokens() {
+  await SecureStore.deleteItemAsync(sessionKey);
+}

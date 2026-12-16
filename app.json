@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Mint Stories",
+    "slug": "mint-stories",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#ffffff",
+    "plugins": ["expo-secure-store"]
+  }
+}

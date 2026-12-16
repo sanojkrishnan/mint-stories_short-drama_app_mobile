@@ -1,0 +1,131 @@
+﻿import { useLayoutEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { setSeriesQuality, type Playback } from '../services/playback';
+import { colors } from '../theme/colors';
+import { usePalette } from '../theme/ThemeProvider';
+
+export type QualityControl = { open: () => void };
+
+// Keep the hit area above the swipe list and clear of system insets.
+export function QualityButton({ control }: { control: QualityControl }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Video quality" onPress={control.open}
+      hitSlop={8} style={[styles.trigger, { top: insets.top, right: insets.right }]}>
+      <View pointerEvents="none" style={styles.dots}>
+        <View style={styles.dot} />
+        <View style={styles.dot} />
+        <View style={styles.dot} />
+      </View>
+    </Pressable>
+  );
+}
+
+type Props = {
+  setControl: (control?: QualityControl) => void;
+  episodeId: string;
+  source: Playback;
+  visible: boolean;
+  setVisible: (visible: boolean) => void;
+  reload: () => void;
+};
+
+// Offer only the renditions encoded for this episode.
+export function QualityMenu({ episodeId, source, visible, setVisible, reload, setControl }: Props) {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const fallback = source.preferred !== source.quality;
+
+  // Attach only the active episode's menu to the fixed player button.
+  useLayoutEffect(() => {
+    // Discard any previous save error before opening.
+    function open() {
+      setFailed(false);
+      setVisible(true);
+    }
+    setControl({ open });
+    // Release the old menu when swiping or replacing the signed URL.
+    return () => setControl(undefined);
+  }, [setControl, setVisible]);
+
+  // Prevent a swipe to the next episode before the server confirms the setting.
+  function close() {
+    if (!saving) setVisible(false);
+  }
+
+  // Refresh the signed playlist only after a successful preference update.
+  async function choose(quality: string) {
+    if (saving) return;
+    if (quality === source.preferred) return close();
+    setSaving(true);
+    setFailed(false);
+    try {
+      await setSeriesQuality(episodeId, quality);
+      setVisible(false);
+      reload();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Show the effective mode and explain temporary automatic playback.
+  function renderOption(quality: string) {
+    const selected = source.quality === quality;
+    // Submit only the tapped rendition.
+    function select() {
+      void choose(quality);
+    }
+    return (
+      <Pressable key={quality} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+        disabled={saving} onPress={select} style={styles.option}>
+        <Text style={[styles.label, { color: palette.text }]}>
+          {quality === 'auto' ? 'Auto · Adjust to connection' : quality}
+        </Text>
+        {selected && <Text style={styles.check}>✓</Text>}
+      </Pressable>
+    );
+  }
+
+  return (
+    <>
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+        <Pressable accessibilityLabel="Dismiss quality settings" style={styles.backdrop} onPress={close} />
+        <View style={[styles.panel, { backgroundColor: palette.surface, paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.option}>
+            <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Video quality</Text>
+            {saving ? <ActivityIndicator color={colors.primary} /> :
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={close}>
+                <Text style={[styles.label, { color: palette.text }]}>Close</Text>
+              </Pressable>}
+          </View>
+          <Text style={{ color: palette.text }}>Applies to all episodes of this series for your account.</Text>
+          {fallback && <Text style={{ color: palette.text }}>
+            {source.preferred} is unavailable here. Auto is active for this episode.
+          </Text>}
+          {failed && <Text accessibilityRole="alert" style={{ color: palette.text }}>
+            Could not save quality. Select an option to retry.
+          </Text>}
+          <ScrollView>{['auto', ...source.qualities].map(renderOption)}</ScrollView>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  trigger: { position: 'absolute', width: 68, height: 56, zIndex: 2, alignItems: 'center', justifyContent: 'center' },
+  dots: { flexDirection: 'row', gap: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.background,
+    borderColor: colors.ink, borderWidth: StyleSheet.hairlineWidth },
+  backdrop: { flex: 1 },
+  panel: { maxHeight: '80%', padding: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, gap: 10 },
+  option: { minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heading: { fontSize: 20, fontWeight: '800' },
+  label: { fontSize: 16, fontWeight: '600' },
+  check: { color: colors.primary, fontSize: 22, fontWeight: '800' },
+});
