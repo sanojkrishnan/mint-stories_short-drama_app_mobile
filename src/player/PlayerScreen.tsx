@@ -1,10 +1,11 @@
+import { useNextSeries } from './useNextSeries';
 import { UnlockEpisode } from './UnlockEpisode';
 import { useEffect, useRef, useState } from 'react';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useIsFocused } from '@react-navigation/native';
 import axios from 'axios';
-import { ActivityIndicator, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { EpisodePoster } from './EpisodePoster';
+import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { EpisodeTransition, LoadingIndicator } from './EpisodeTransition';
 import type { PlayerProps } from '../navigation/HomeStack';
 import { getPlayback, type Playback } from '../services/playback';
 import { colors } from '../theme/colors';
@@ -32,9 +33,9 @@ function FocusedPlayer({ route, navigation }: PlayerProps) {
   // Give each active page an independent signed playback session.
   function renderPlayer(episode: Episode, next: () => void, suspended: boolean,
     openEpisodes: () => void) {
-    return <EpisodePlayer key={episode._id} episode={episode} dramaId={dramaId}
+    return <EpisodePlayer final={episode.episodeNumber === total} key={episode._id} episode={episode} dramaId={dramaId}
       commenting={commenting} setCommenting={setCommenting} setQualityControl={setQualityControl}
-      coverUrl={coverUrl} synopsis={synopsis} openEpisodes={openEpisodes}
+      synopsis={synopsis} openEpisodes={openEpisodes}
       initialPosition={episode.episodeNumber === episodeNumber ? positionSeconds : 0}
       next={next} suspended={suspended} />;
   }
@@ -42,19 +43,19 @@ function FocusedPlayer({ route, navigation }: PlayerProps) {
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" />
-      <EpisodePager commenting={commenting} dramaId={dramaId} back={navigation.goBack} episodes={episodes} total={total} initialNumber={episodeNumber} renderPlayer={renderPlayer} />
+      <EpisodePager coverUrl={coverUrl} title={route.params.seriesTitle} commenting={commenting} dramaId={dramaId} back={navigation.goBack} episodes={episodes} total={total} initialNumber={episodeNumber} renderPlayer={renderPlayer} />
       {qualityControl && <QualityButton control={qualityControl} />}
     </View>
   );
 }
 
 type EpisodeProps = {
+  final: boolean;
   commenting: boolean;
   setCommenting: (open: boolean) => void;
   dramaId: string;
   episode: Episode;
   setQualityControl: (control?: QualityControl) => void;
-  coverUrl?: string;
   synopsis?: string;
   openEpisodes: () => void;
   initialPosition: number;
@@ -63,7 +64,7 @@ type EpisodeProps = {
 };
 
 // Keep the playback ID and measured progress across retries.
-function EpisodePlayer({ commenting, setCommenting, episode, dramaId, initialPosition, next, suspended, coverUrl,
+function EpisodePlayer({ final, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
   synopsis, openEpisodes, setQualityControl }: EpisodeProps) {
   const [rendered, setRendered] = useState(false);
 
@@ -73,6 +74,8 @@ function EpisodePlayer({ commenting, setCommenting, episode, dramaId, initialPos
   }
 
   const episodeId = episode._id;
+  const continuation = useNextSeries(dramaId, final && rendered);
+  const [banner, setBanner] = useState(false);
   const [choosingQuality, setChoosingQuality] = useState(false);
   const wantsPlayback = useRef(true);
   // Create a single tracker for the active episode.
@@ -113,6 +116,7 @@ function EpisodePlayer({ commenting, setCommenting, episode, dramaId, initialPos
 
   // Replace the failed native player and request a newly signed playlist.
   function retry() {
+    setBanner(false);
     setRendered(false);
     setSource(undefined);
     setFailure('');
@@ -121,6 +125,7 @@ function EpisodePlayer({ commenting, setCommenting, episode, dramaId, initialPos
 
   // An explicit replay begins a new playback rather than renewing the old URL.
   function replay() {
+    continuation.cancel();
     wantsPlayback.current = true;
     playbackId.current = undefined;
     setProgress(new WatchProgress(0));
@@ -136,11 +141,11 @@ function EpisodePlayer({ commenting, setCommenting, episode, dramaId, initialPos
     setControl={setQualityControl} setVisible={setChoosingQuality} reload={retry} />;
 
   if (failure === 'GUEST_LIMIT' || failure === 'UNLOCK_REQUIRED') {
-    return <UnlockEpisode guest={failure === 'GUEST_LIMIT'} episodeId={episodeId} retry={retry} />;
+    return <View style={styles.overlay}><UnlockEpisode guest={failure === 'GUEST_LIMIT'} episodeId={episodeId} retry={retry} /></View>;
   }
   if (failure) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, styles.overlay]}>
         {qualityMenu}
         <Text accessibilityRole="alert" style={styles.label}>{failure}</Text>
         <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
@@ -151,21 +156,22 @@ function EpisodePlayer({ commenting, setCommenting, episode, dramaId, initialPos
   }
   const episodeNumber = episode.episodeNumber;
   return <>
-    {source && <VideoSurface onFirstFrame={revealVideo} synopsis={synopsis}
+    {source && <EpisodeTransition ready={rendered}><VideoSurface onFirstFrame={revealVideo} synopsis={synopsis}
       title={episode.title?.trim() || 'Episode ' + episode.episodeNumber}
       source={source} session={{ progress, dramaId, episodeNumber, playbackId: source.playbackId }} onError={showPlaybackError}
-      next={next} replay={replay} wantsPlayback={wantsPlayback} suspended={suspended || commenting || choosingQuality} />}
-    {!rendered && <EpisodePoster thumbnail={episode.thumbnailUrl} cover={coverUrl} />}
-    {!rendered && <ActivityIndicator pointerEvents="none" style={StyleSheet.absoluteFill}
-      accessibilityLabel="Loading episode" color={colors.background} />}
+      next={final ? continuation.continueSeries : next} replay={replay} setBanner={setBanner} wantsPlayback={wantsPlayback} suspended={suspended || commenting || choosingQuality} /></EpisodeTransition>}
+    {!rendered && <LoadingIndicator />}
     {qualityMenu}
-    <EpisodeActions openEpisodes={openEpisodes} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
+    {!!continuation.message && <Text pointerEvents="none" style={[styles.label, { position: 'absolute',
+      top: '30%', left: 24, right: 64 }]}>{continuation.message}</Text>}
+    <EpisodeActions banner={banner} openEpisodes={openEpisodes} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
       commenting={commenting} setCommenting={setCommenting} />
   </>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
+  overlay: { flex: 1, justifyContent: 'center', backgroundColor: colors.ink + 'D9' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18, padding: 24 },
   button: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 24, backgroundColor: colors.primary },
   label: { color: colors.background, fontSize: 16, fontWeight: '700', textAlign: 'center',

@@ -1,5 +1,6 @@
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { CoinBalance } from '../screens/CoinBalance';
 import { useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -85,7 +86,8 @@ export function LibraryScreen({ navigation }: LibraryProps) {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>Library</Text>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>Library</Text>
+        <CoinBalance />
         <ThemeToggle />
       </View>
       <View style={styles.segments}>

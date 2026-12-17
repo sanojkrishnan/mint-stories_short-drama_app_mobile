@@ -47,8 +47,8 @@ export function DramaScreen({ route, navigation }: DramaProps) {
   function play(episode: Episode) {
     if (!detail) return;
     navigation.navigate('Player', {
-      dramaId, episodes: detail.episodes, coverUrl: detail.drama.coverUrl, synopsis: detail.drama.synopsis,
-      total: detail.total, episodeNumber: episode.episodeNumber,
+      dramaId, seriesTitle: detail.drama.title, episodes: detail.episodes, coverUrl: detail.drama.coverUrl, synopsis: detail.drama.synopsis,
+      total: detail.lastReady, episodeNumber: episode.episodeNumber,
       positionSeconds: detail.current?._id === episode._id ? detail.positionSeconds : 0,
     });
   }

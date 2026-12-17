@@ -1,3 +1,4 @@
+import { ReleaseBell } from './ReleaseBell';
 import { CoinBalance } from '../screens/CoinBalance';
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
 import { ThemeToggle } from '../theme/ThemeToggle';
@@ -94,6 +95,7 @@ export function HomeScreen({ navigation }: HomeProps) {
         <View style={styles.header}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Mint <Text style={styles.highlight}>Stories</Text></Text>
           <CoinBalance />
+          <ReleaseBell navigation={navigation} />
           <ThemeToggle />
         </View>
         {!data && loading && <HomeSkeleton />}

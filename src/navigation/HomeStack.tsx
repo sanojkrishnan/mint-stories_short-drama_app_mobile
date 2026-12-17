@@ -15,7 +15,7 @@ type HomeRoutes = {
   Saved: undefined;
   Search: undefined;
   Drama: { dramaId: string };
-  Player: { coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
+  Player: { continued?: boolean; seriesTitle?: string; coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
 };
 
 export type HomeProps = NativeStackScreenProps<HomeRoutes, 'Catalogue'>;
@@ -57,7 +57,10 @@ function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
       <Stack.Screen name="Saved" component={LibraryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Search' }} />
       <Stack.Screen name="Drama" component={DramaScreen} options={{ title: 'Drama detail' }} />
-      <Stack.Screen name="Player" component={PlayerScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Player" component={PlayerScreen} options={({ route }) => ({
+        headerShown: false, animation: route.params.continued ? 'slide_from_bottom' : 'default',
+        animationTypeForReplace: 'push',
+      })} />
     </Stack.Navigator>
   );
 }

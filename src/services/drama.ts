@@ -51,6 +51,7 @@ export async function getDramaDetail(dramaId: string, signal: AbortSignal) {
   const status = !declared ? 'Published' : firstPage.total >= declared ? 'Completed' : 'Ongoing';
   return {
     drama, episodes, current, status, hasMore: firstPage.hasMore,
+    lastReady: firstPage.lastNumber ?? episodes.at(-1)?.episodeNumber ?? 0,
     total: Math.max(declared ?? 0, firstPage.lastNumber ?? firstPage.total),
     positionSeconds: current ? history?.positionSeconds ?? 0 : 0,
     favorite: favorites.items.length > 0,

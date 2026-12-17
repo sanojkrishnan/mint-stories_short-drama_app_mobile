@@ -1,5 +1,6 @@
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { CoinBalance } from '../screens/CoinBalance';
 import { usePagedList } from './usePagedList';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, FlatList, StyleSheet, Text, View } from 'react-native';
@@ -43,13 +44,14 @@ export function DiscoverScreen({ navigation }: DiscoverProps) {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">Discover</Text>
+        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">Discover</Text>
         <Pressable onPress={openSearch} style={styles.search} accessibilityRole="button" accessibilityLabel="Search">
           <Svg width={24} height={24} viewBox="0 0 24 24">
             <Path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"
               fill="none" stroke={palette.text} strokeWidth={2} strokeLinecap="round" />
           </Svg>
         </Pressable>
+        <CoinBalance />
         <ThemeToggle />
       </View>
       <View>

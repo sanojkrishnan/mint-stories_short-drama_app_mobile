@@ -1,9 +1,10 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useEvent, useEventListener } from 'expo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Playback } from '../services/playback';
 import { colors } from '../theme/colors';
+import { PauseBanner } from './PauseBanner';
 import { SeekBar } from './SeekBar';
 import { usePlaybackProgress, type Session } from './usePlaybackProgress';
 
@@ -13,6 +14,7 @@ function initializePlayer(player: VideoPlayer) {
 }
 
 type Props = {
+  setBanner: (visible: boolean) => void;
   title: string;
   synopsis?: string;
   onFirstFrame: () => void;
@@ -26,7 +28,7 @@ type Props = {
 };
 
 // Bind controls to the native player for the lifetime of one signed URL.
-export function VideoSurface({ title, synopsis, onFirstFrame, source, session,
+export function VideoSurface({ setBanner, title, synopsis, onFirstFrame, source, session,
   onError, next, replay, suspended, wantsPlayback }: Props) {
   const player = useVideoPlayer({ uri: source.url, contentType: 'hls' }, initializePlayer);
   const { status } = useEvent(player, 'statusChange', { status: player.status });
@@ -36,9 +38,11 @@ export function VideoSurface({ title, synopsis, onFirstFrame, source, session,
   const position = progress?.currentTime ?? 0;
   const foreground = usePlaybackProgress(player, status, session);
   const ended = useRef(false);
+  const [space, setSpace] = useState(false);
 
   // Preserve the actual end position before the next page replaces this one.
   function finishEpisode() {
+    if (ended.current) return;
     ended.current = true;
     wantsPlayback.current = false;
     if (duration > 0) session.progress.seek(duration);
@@ -73,18 +77,23 @@ export function VideoSurface({ title, synopsis, onFirstFrame, source, session,
     player.currentTime = seconds;
   }
 
+  // Avoid a flash of pause controls during decoder startup and page changes.
+  const paused = !suspended && !isPlaying && !wantsPlayback.current && status === 'readyToPlay';
+
   return (
-    <View style={styles.surface}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} onFirstFrameRender={onFirstFrame}
+    <View style={styles.surface} onLayout={({ nativeEvent: { layout } }) =>
+      setSpace(layout.width >= 320 && layout.height >= 540)}>
+      <VideoView surfaceType="textureView" useExoShutter={false} player={player} style={StyleSheet.absoluteFill} onFirstFrameRender={onFirstFrame}
         contentFit="cover" nativeControls={false} />
       <Pressable style={styles.tap} onPress={togglePlayback} accessibilityRole="button"
         accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
         {status !== 'readyToPlay'
           ? <ActivityIndicator accessibilityLabel="Buffering" size="large" color={colors.background} />
-          : !isPlaying && <View style={styles.play}><View style={styles.disc} /><Text style={styles.triangle}>▶</Text></View>}
+          : paused && <View style={styles.play}><View style={styles.disc} /><Text style={styles.triangle}>▶</Text></View>}
       </Pressable>
+      {source.allowBanner && space && foreground && !ended.current && paused && <PauseBanner setBanner={setBanner} />}
       <View style={styles.controls}>
-        {status === 'readyToPlay' && !isPlaying && !suspended && (
+        {paused && (
           <View style={styles.details}>
             <Text numberOfLines={1} style={styles.title}>{title}</Text>
             {!!synopsis && <Text numberOfLines={2} style={styles.synopsis}>{synopsis}</Text>}

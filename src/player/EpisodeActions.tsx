@@ -14,6 +14,7 @@ const paths = {
   favorite: 'M5 3H19V22L12 17L5 22Z',
 };
 type Props = {
+  banner: boolean;
   openEpisodes: () => void;
   episodeId: string;
   dramaId: string;
@@ -30,7 +31,7 @@ function formatCount(count: number) {
 }
 
 // Keep requests and controls scoped to the mounted episode.
-export function EpisodeActions({ openEpisodes, episodeId, dramaId, number, commenting, setCommenting }: Props) {
+export function EpisodeActions({ banner, openEpisodes, episodeId, dramaId, number, commenting, setCommenting }: Props) {
   const [state, setState] = useState<SocialState>();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -120,7 +121,7 @@ export function EpisodeActions({ openEpisodes, episodeId, dramaId, number, comme
   }
 
   return (
-    <View style={styles.rail}>
+    <View style={banner ? styles.row : styles.rail}>
       {!state && button('episodes', 'Choose episode', 'Episodes')}
       {state ? <>
         {button('favorite', state.favorite ? 'Remove drama from favorites' : 'Favorite drama',
@@ -140,6 +141,7 @@ export function EpisodeActions({ openEpisodes, episodeId, dramaId, number, comme
 }
 
 const styles = StyleSheet.create({
+  row: { position: 'absolute', bottom: 100, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-around' },
   rail: { position: 'absolute', right: 6, bottom: 40, alignItems: 'center',
     paddingVertical: 6, borderRadius: 28, minWidth: 56 },
   button: { minHeight: 58, minWidth: 56, justifyContent: 'center', alignItems: 'center', gap: 3 },

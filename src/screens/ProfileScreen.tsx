@@ -1,24 +1,27 @@
 import { useEffect, useState } from 'react';
 import { CountrySelector, defaultCountry } from './CountrySelector';
+import { googleAvailability, startGoogleSignIn } from '../services/googleSignIn';
+import { MintCoin } from '../theme/MintCoin';
 import { CoinBalance } from './CoinBalance';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/min';
 import { useIsFocused } from '@react-navigation/native';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { apiClient, type ApiResponse } from '../services/apiClient';
 import { saveTokens } from '../services/tokenStorage';
 import { ThemeToggle } from '../theme/ThemeToggle';
-import { usePalette } from '../theme/ThemeProvider';
+import { usePalette, useThemeControls } from '../theme/ThemeProvider';
 import { colors } from '../theme/colors';
 
-type Profile = { type: 'guest' | 'registered'; email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string };
+type Profile = { googleWebClientId?: string | null; type: 'guest' | 'registered'; email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string };
 type Session = { accessToken: string; refreshToken: string; expiresIn: number };
 
-// Manage guest verification, identity and individually priced rewards.
+// Verify guest contact details and display the signed-in profile.
 export function ProfileScreen() {
   const focused = useIsFocused();
-  const { text, surface } = usePalette();
+  const { text, surface, dark } = usePalette();
+  const theme = useThemeControls();
   const { top } = useSafeAreaInsets();
   const [profile, setProfile] = useState<Profile>();
   const [phoneMode, setPhoneMode] = useState(true);
@@ -66,15 +69,9 @@ export function ProfileScreen() {
 
   // Ask the server to verify Google identity and deliver an email challenge.
   async function google() {
-    const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-    if (!webClientId) throw new Error('Google sign-in is unavailable in this build.');
-    const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
-    GoogleSignin.configure({ webClientId, iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID });
-    await GoogleSignin.hasPlayServices();
-    const idToken = (await GoogleSignin.signIn()).data?.idToken;
-    if (!idToken) return;
-    const result = await apiClient.post<ApiResponse<{ email: string }>>('/auth/google', { idToken });
-    setChallenge({ idToken, email: result.data.data.email });
+    if (!profile?.googleWebClientId) return;
+    const verification = await startGoogleSignIn(profile.googleWebClientId);
+    if (verification) setChallenge(verification);
   }
 
   // Replace guest credentials only after a successful OTP exchange.
@@ -89,6 +86,7 @@ export function ProfileScreen() {
   }
 
   const label = { color: text, fontWeight: '600' as const, fontSize: 14 };
+  const googleIssue = googleAvailability(profile?.googleWebClientId);
   const disabled = busy || (challenge ? code.length !== 6 : !name.trim() || !contact.trim());
 
   // Switch input methods without losing the public name.
@@ -126,7 +124,10 @@ export function ProfileScreen() {
           </Text>
           <Text style={{ color: text, lineHeight: 21 }}>{challenge
             ? 'Enter the six-digit code sent to ' + (challenge.email || challenge.phone)
-            : 'Like, comment and save your favorites. Get 100 coins when you join.'}</Text>
+            : 'Like, comment and save your favorites.'}</Text>
+          {!challenge && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <MintCoin /><Text style={label}>100 Mint Coins for new members</Text>
+          </View>}
         </View>
         {challenge ? <TextInput style={[field, { letterSpacing: 8, textAlign: 'center', fontSize: 24 }]}
           keyboardType="number-pad" textContentType="oneTimeCode" maxLength={6} autoFocus
@@ -161,14 +162,27 @@ export function ProfileScreen() {
           <Text style={{ textAlign: 'center', color: colors.primary, fontWeight: '700', padding: 10 }}>Start again</Text>
         </Pressable> : <>
           <Text style={{ textAlign: 'center', color: text, opacity: 0.6 }}>or</Text>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => run(google)} style={field}>
+          <Pressable accessibilityRole="button" disabled={busy || !!googleIssue} onPress={() => run(google)}
+            style={[field, { opacity: googleIssue ? 0.55 : 1 }]}>
             <Text style={[label, { textAlign: 'center', fontSize: 16 }]}>Continue with Google</Text>
           </Pressable>
+          {!!googleIssue && <Text style={{ color: text, textAlign: 'center' }}>{googleIssue}</Text>}
         </>}
       </>}
       {!profile && <Pressable disabled={busy} onPress={() => run(refresh)}>
         <Text style={label}>{busy ? 'Loading profile...' : message + ' Tap to retry.'}</Text>
       </Pressable>}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16,
+        borderTopWidth: 1, borderColor: text + '26' }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[label, { fontSize: 16 }]}>Use device theme</Text>
+          <Text style={{ color: text, opacity: 0.75 }}>
+            {theme.automatic ? 'Following device' : 'Manual'} / {dark ? 'Dark' : 'Light'}
+          </Text>
+        </View>
+        <Switch accessibilityLabel="Use device theme" value={theme.automatic} disabled={theme.busy}
+          onValueChange={theme.setAutomatic} trackColor={{ true: colors.primary, false: text + '40' }} />
+      </View>
     </ScrollView>
   </KeyboardAvoidingView>;
 }

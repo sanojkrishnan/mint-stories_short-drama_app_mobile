@@ -8,7 +8,13 @@ const light = { dark: false, surface: colors.background, text: colors.ink };
 const dark = { dark: true, surface: colors.darkSurface, text: colors.background };
 type Palette = typeof light | typeof dark;
 type Origin = { x: number; y: number; dark: boolean; width: number; height: number };
-type Controls = { target: boolean; busy: boolean; toggle: (x: number, y: number) => void };
+type Controls = {
+  target: boolean;
+  busy: boolean;
+  automatic: boolean;
+  setAutomatic: (enabled: boolean) => void;
+  toggle: (x: number, y: number) => void;
+};
 const PaletteContext = createContext<Palette>(light);
 const ToggleContext = createContext<Controls | null>(null);
 const key = 'mint.appearance';
@@ -67,6 +73,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => { mounted = false; };
   }, []);
 
+  // Persist explicit changes only, so a failed startup read cannot erase a saved choice.
+  function saveChoice(next: boolean | undefined) {
+    setChoice(next);
+    const write = next === undefined
+      ? SecureStore.deleteItemAsync(key)
+      : SecureStore.setItemAsync(key, next ? 'dark' : 'light');
+    void write.catch(() => console.warn('Could not save theme.'));
+  }
+
+  // Turn off automatic changes without changing the current appearance.
+  function setAutomatic(enabled: boolean) {
+    if (!locked.current) saveChoice(enabled ? undefined : active);
+  }
+
   // Prevent overlapping transitions while a reveal is active.
   function toggle(windowX: number, windowY: number) {
     if (locked.current || !root.current) return;
@@ -93,11 +113,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         locked.current = false;
         setOrigin(undefined);
       } else {
-        setChoice(origin.dark);
-        // Keep the current theme even if persistence fails.
-        void SecureStore.setItemAsync(key, origin.dark ? 'dark' : 'light').catch(() => {
-          console.warn('Could not save theme.');
-        });
+        saveChoice(origin.dark);
       }
     });
     // Cancel pending animation callbacks during teardown.
@@ -114,7 +130,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const surface = origin?.dark ? dark.surface : light.surface;
   return (
     <PaletteContext.Provider value={palette}>
-      <ToggleContext.Provider value={{ target: origin?.dark ?? active, busy: !!origin, toggle }}>
+      <ToggleContext.Provider value={{ target: origin?.dark ?? active, busy: !!origin, automatic: choice === undefined, setAutomatic, toggle }}>
         <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: palette.surface }}>
           <StatusBar barStyle={active ? 'light-content' : 'dark-content'} />
           {restored && children}

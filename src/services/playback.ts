@@ -2,6 +2,7 @@ import { apiClient, type ApiResponse } from './apiClient';
 
 export type Playback = {
   url: string;
+  allowBanner: boolean;
   expiresAt: string;
   playbackId?: string;
   quality: string;

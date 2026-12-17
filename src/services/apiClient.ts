@@ -23,7 +23,7 @@ export function onSessionExpired(listener: () => void) {
 
 /** Exchange credentials outside the interceptor to prevent recursive retries. */
 export async function requestSession(refreshToken?: string) {
-  if (!baseURL) throw new Error('Set EXPO_PUBLIC_API_BASE_URL in mobile/.env.local.');
+  if (!baseURL) throw new Error('Set EXPO_PUBLIC_API_BASE_URL in mobile/.env.');
   const path = refreshToken ? '/auth/refresh' : '/auth/guest';
   const response = await authentication.post<ApiResponse<TokenResponse>>(
     path, refreshToken ? { refreshToken } : {},

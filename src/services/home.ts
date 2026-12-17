@@ -7,6 +7,7 @@ export type Drama = {
   coverUrl?: string;
   synopsis?: string;
   totalEpisodes?: number;
+  viewCount?: number;
 };
 
 type HomeResponse = {

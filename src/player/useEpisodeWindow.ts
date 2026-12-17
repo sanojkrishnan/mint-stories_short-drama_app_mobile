@@ -9,7 +9,7 @@ export function firstInWindow(number: number) {
 }
 
 // Keep the active episode independent from the page being browsed in the sheet.
-export function useEpisodeWindow(dramaId: string, number: number, initial: Episode[]) {
+export function useEpisodeWindow(dramaId: string, number: number, initial: Episode[], total = 0) {
   const first = firstInWindow(number);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState<number>();
@@ -54,6 +54,21 @@ export function useEpisodeWindow(dramaId: string, number: number, initial: Episo
     return () => controller.abort();
   }, [dramaId, first, entries, attempt]);
 
+  // Warm the neighboring catalogue block without requesting playback URLs.
+  const neighbor = number === first && first > 1 ? first - windowSize
+    : number === first + windowSize - 1 && number < total ? first + windowSize : 0;
+  const cached = blocks.has(neighbor);
+  useEffect(() => {
+    if (!total || !neighbor || cached) return;
+    const controller = new AbortController();
+    getEpisodeWindow(dramaId, neighbor, controller.signal).then(items => {
+      if (!controller.signal.aborted) setBlocks(previous => new Map(previous).set(neighbor, items));
+    }).catch(() => {
+      // The active page retries normally if this speculative read fails.
+    });
+    return () => controller.abort();
+  }, [total, neighbor, cached, dramaId]);
+
   // Retry only the failed window.
   function retry() {
     setAttempt(attempt + 1);
@@ -61,5 +76,6 @@ export function useEpisodeWindow(dramaId: string, number: number, initial: Episo
 
   const available = new Map<number, Episode>();
   for (const episode of entries ?? initial) available.set(episode.episodeNumber, episode);
+  for (const episode of blocks.get(neighbor) ?? []) available.set(episode.episodeNumber, episode);
   return { first, available, loading: !entries, failed: failed === first, retry };
 }

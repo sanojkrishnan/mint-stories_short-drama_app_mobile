@@ -1,10 +1,18 @@
-// Enable native plugins when the corresponding provider is configured.
+// Keep native identifiers in the build environment and private credentials off the device.
 module.exports = function configure({ config }) {
-  const plugins = [...config.plugins];
-  const androidAppId = process.env.ADMOB_ANDROID_APP_ID || 'ca-app-pub-3940256099942544~3347511713';
-  const iosAppId = process.env.ADMOB_IOS_APP_ID || 'ca-app-pub-3940256099942544~1458002511';
-  const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
-  plugins.push(['react-native-google-mobile-ads', { androidAppId, iosAppId }]);
+  const plugins = [...config.plugins, 'expo-notifications'];
+  const androidAppId = process.env.ADMOB_ANDROID_APP_ID?.trim();
+  const iosAppId = process.env.ADMOB_IOS_APP_ID?.trim();
+  if (androidAppId || iosAppId) plugins.push(['react-native-google-mobile-ads', { androidAppId, iosAppId }]);
+
+  const client = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
+  const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME?.trim() || client?.split('.').reverse().join('.');
   if (iosUrlScheme) plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme }]);
-  return { ...config, plugins };
+
+  const android = { ...config.android };
+  const ios = { ...config.ios };
+  if (process.env.ANDROID_GOOGLE_SERVICES_FILE) android.googleServicesFile = process.env.ANDROID_GOOGLE_SERVICES_FILE;
+  if (process.env.ANDROID_PACKAGE_NAME) android.package = process.env.ANDROID_PACKAGE_NAME.trim();
+  if (process.env.IOS_BUNDLE_IDENTIFIER) ios.bundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER.trim();
+  return { ...config, android, ios, plugins };
 };

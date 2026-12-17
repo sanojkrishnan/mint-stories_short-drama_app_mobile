@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MintCoin, mintAmount } from '../theme/MintCoin';
 import { Button, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { colors } from '../theme/colors';
@@ -40,14 +41,16 @@ export function UnlockEpisode({ guest, episodeId, retry }: Props) {
   return <View style={{ padding: 32, gap: 18 }}>
     <Text style={label}>{guest ? 'You have used all 10 free previews. Sign in to keep watching.' : 'Unlock this episode'}</Text>
     {wallet && <>
-      <Text style={label}>Balance: {wallet.coins} coins</Text>
-      <Button title={'Spend ' + wallet.price + ' coins'} color={colors.primary}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <MintCoin size={30} /><Text style={label}>{mintAmount(wallet.coins)}</Text>
+      </View>
+      <Button title={'Spend ' + mintAmount(wallet.price)} color={colors.primary}
         disabled={busy || wallet.coins < wallet.price} onPress={() => unlock(false)} />
       <Button title={'Watch rewarded ad (' + wallet.watched.filter(id => id === episodeId).length + '/' + wallet.ads + ')'}
         color={colors.primary} disabled={busy} onPress={() => unlock(true)} />
     </>}
-    <Button title={guest ? 'Sign in' : 'Earn coins'} color={colors.primary} disabled={busy}
-      onPress={() => navigation.getParent()?.navigate(guest ? 'Profile' : 'Tasks')} />
+    <Button title={guest ? 'Sign in' : 'Earn Mint Coins'} color={colors.primary} disabled={busy}
+      onPress={() => navigation.getParent()?.navigate(guest ? 'Profile' : 'Rewards')} />
     {!!error && <><Text style={label}>{error}</Text><Button title="Refresh" color={colors.primary} onPress={retry} /></>}
   </View>;
 }
