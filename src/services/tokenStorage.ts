@@ -32,7 +32,9 @@ export async function readTokens(): Promise<Tokens | null> {
 /** Store both credentials together so rotation replaces the whole pair. */
 export async function saveTokens(tokens: Tokens) {
   if (!validTokens(tokens)) throw new Error('Invalid session response.');
-  await SecureStore.setItemAsync(sessionKey, JSON.stringify(tokens));
+  await SecureStore.setItemAsync(sessionKey, JSON.stringify(tokens), {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
   return tokens;
 }
 

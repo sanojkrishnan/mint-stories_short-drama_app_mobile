@@ -20,7 +20,8 @@ export class WatchProgress {
   private previous?: { position: number; time: number };
   private intervals: Interval[] = [];
   private activeSeconds = 0;
-  private reported = false;
+  private nextReport = 5;
+  private lastReport = 0;
   private nextSave = 10;
   private dirty = false;
 
@@ -53,12 +54,25 @@ export class WatchProgress {
     if (delta <= 0 || elapsed <= 0 || delta > elapsed + 0.15 || elapsed > 1.5) return;
     this.dirty = true;
     this.activeSeconds += delta;
-    if (this.reported) return;
-    this.intervals.push({ start: previous.position, end: position });
-    if (this.activeSeconds < 5) return;
-    this.reported = true;
-    const uniqueSeconds = Math.min(this.activeSeconds, uniqueDuration(this.intervals));
-    this.intervals = [];
+    const last = this.intervals[this.intervals.length - 1];
+    if (last?.end === previous.position) last.end = position;
+    else this.intervals.push({ start: previous.position, end: position });
+    if (this.activeSeconds < this.nextReport) return;
+    this.nextReport += 5;
+    return this.flushView();
+  }
+
+  // Send a bounded snapshot so separate sessions can contribute distinct coverage.
+  coverage() {
+    if (this.intervals.length > 100) return undefined;
+    return this.intervals.map(({ start, end }) => [start, end]);
+  }
+
+  // Include the final partial interval without counting a pause or seek as a view.
+  flushView(): ViewSample | undefined {
+    if (this.activeSeconds <= this.lastReport) return;
+    this.lastReport = this.activeSeconds;
+    const uniqueSeconds = Math.min(this.activeSeconds, uniqueDuration([...this.intervals]));
     return { activeSeconds: this.activeSeconds, uniqueSeconds };
   }
 

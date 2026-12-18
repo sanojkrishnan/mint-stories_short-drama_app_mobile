@@ -1,9 +1,16 @@
 import { Platform } from 'react-native';
 import { apiClient, type ApiResponse } from './apiClient';
 
-export type Task = { _id: string; title: string; kind: 'ad' | 'manual'; url?: string; coins: number };
-export type Wallet = { userId: string; coins: number; tasks: Task[]; pending: string[];
+export type Task = { builtin?: string; count?: number; limit?: number; _id: string; title: string; kind: 'ad' | 'manual'; url?: string; coins: number };
+export type Product = { id: string; title?: string; days?: number; coins?: number; price: number;
+  offer?: Product & { expiresAt: string } };
+export type Wallet = { vipUntil: string | null; products: Product[]; purchaseCount: number; checkin: { date: string; day: number; claimed: boolean; coins: number[] }; userId: string; coins: number; tasks: Task[]; pending: string[];
   price: number; ads: number; watched: string[]; unlocks: string[] };
+
+// Guests receive the public pass list without wallet details.
+export async function getVipOffers() {
+  return (await apiClient.get<ApiResponse<Wallet | Pick<Wallet, 'products'>>>('/rewards/vip')).data.data;
+}
 
 // Refresh confirmed server balances after returning to the account or player.
 export async function getWallet() {
@@ -11,7 +18,7 @@ export async function getWallet() {
 }
 
 // Load the native SDK only in builds configured for rewarded ads.
-export async function watchAd(wallet: Wallet, kind: 'episode' | 'task', id: string) {
+export async function watchAd(wallet: Wallet, kind: 'episode' | 'task' | 'checkin', id: string) {
   const unit = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_IOS_REWARDED_UNIT : process.env.EXPO_PUBLIC_ANDROID_REWARDED_UNIT;
   if (!unit) throw new Error('Rewarded ads are unavailable on this device.');
   const { RewardedAd, RewardedAdEventType, AdEventType, default: ads } = await import('react-native-google-mobile-ads');
@@ -42,7 +49,13 @@ export async function watchAd(wallet: Wallet, kind: 'episode' | 'task', id: stri
   for (let attempt = 0; attempt < 5; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 1200));
     const next = await getWallet();
-    if (kind === 'task' ? !next.tasks.some(task => task._id === id)
+    const updated = next.tasks.find(task => task._id === id);
+    const previous = wallet.tasks.find(task => task._id === id);
+    if (kind === 'checkin') {
+      if (next.checkin.claimed) return next;
+      continue;
+    }
+    if (kind === 'task' ? !updated || (updated.count ?? 0) > (previous?.count ?? 0)
       : next.unlocks.includes(id) || next.watched.length > wallet.watched.length) return next;
   }
   throw new Error('Reward not confirmed yet. Finish the ad and refresh to check.');

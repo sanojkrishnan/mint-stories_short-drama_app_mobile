@@ -1,6 +1,6 @@
 import { apiClient, type ApiResponse } from './apiClient';
 import type { Drama } from './home';
-import { waitForHistory } from './progress';
+import { waitForHistory, waitForViews } from './progress';
 
 type PublishedDrama = Drama & { tags: string[]; status: 'published' };
 export type Episode = { _id: string; title?: string; thumbnailUrl?: string; episodeNumber: number; isFree: boolean };
@@ -12,6 +12,12 @@ type Page<T> = { items: T[]; pages: number; total: number; lastNumber?: number }
 async function readData<T>(path: string, signal: AbortSignal) {
   const response = await apiClient.get<ApiResponse<T>>(path, { signal });
   return response.data.data;
+}
+
+// Refresh eligibility after the final progress sample without requesting playback.
+export async function getEpisodeAccess(dramaId: string, signal: AbortSignal) {
+  await waitForViews();
+  return readData<number[]>('/rewards/series/' + encodeURIComponent(dramaId) + '/access', signal);
 }
 
 // Request one ordered page of ready episodes.
@@ -32,11 +38,12 @@ export async function getEpisodeWindow(dramaId: string, first: number, signal: A
 export async function getDramaDetail(dramaId: string, signal: AbortSignal) {
   await waitForHistory();
   const path = '/dramas/' + encodeURIComponent(dramaId);
-  const [drama, firstPage, favorites, recent, profile] = await Promise.all([
+  const [drama, firstPage, favorites, recent, eligible, profile] = await Promise.all([
     readData<PublishedDrama>(path, signal),
     getEpisodePage(dramaId, 1, signal),
     readData<Page<Favorite>>('/me/favorites?dramaId=' + dramaId, signal),
     readData<Page<HistoryEntry>>('/me/history?dramaId=' + dramaId, signal),
+    getEpisodeAccess(dramaId, signal),
     readData<{ type: 'guest' | 'registered' }>('/me', signal),
   ]);
   const history = recent.items[0];
@@ -46,11 +53,11 @@ export async function getDramaDetail(dramaId: string, signal: AbortSignal) {
   const candidates = number && number > (episodes.at(-1)?.episodeNumber ?? 0)
     ? await getEpisodeWindow(dramaId, number, signal) : episodes;
   // Require an exact match in case the saved episode was hidden.
-  const current = candidates.find(episode => episode.episodeNumber === number);
+  const current = candidates.find(episode => episode.episodeNumber === number && eligible.includes(episode.episodeNumber));
   const declared = drama.totalEpisodes;
   const status = !declared ? 'Published' : firstPage.total >= declared ? 'Completed' : 'Ongoing';
   return {
-    drama, episodes, current, status, hasMore: firstPage.hasMore,
+    drama, episodes, eligible, current, status, hasMore: firstPage.hasMore,
     lastReady: firstPage.lastNumber ?? episodes.at(-1)?.episodeNumber ?? 0,
     total: Math.max(declared ?? 0, firstPage.lastNumber ?? firstPage.total),
     positionSeconds: current ? history?.positionSeconds ?? 0 : 0,

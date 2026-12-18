@@ -1,4 +1,4 @@
-import Constants from 'expo-constants';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 import { apiClient, type ApiResponse } from './apiClient';
 
@@ -7,7 +7,9 @@ const mobileClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
 
 // Check the public token audience before launching the native account chooser.
 export function googleAvailability(serverClientId?: string | null) {
-  if (Constants.appOwnership === 'expo') return 'Google sign-in requires the installed Mint Stories app.';
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+    return 'Google sign-in requires a native Mint Stories build. Use email or phone in Expo Go.';
+  }
   if (!serverClientId || (mobileClientId && mobileClientId !== serverClientId)) {
     return 'Google sign-in is not configured. Use phone or email.';
   }
@@ -31,6 +33,9 @@ export async function startGoogleSignIn(webClientId: string) {
   } catch (error) {
     if (isErrorWithCode(error) && error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
       throw new Error('Update Google Play services and try again.');
+    }
+    if (isErrorWithCode(error) && error.code === '10') {
+      throw new Error('Google sign-in is unavailable for this Android signing certificate or package.');
     }
     throw new Error('Google could not sign in on this build. Try phone or email.');
   }

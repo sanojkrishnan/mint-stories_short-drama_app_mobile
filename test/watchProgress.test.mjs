@@ -13,9 +13,9 @@ function watch(progress, start, seconds, clock = 0) {
 }
 
 // Verify the saved offset never counts toward the threshold.
-test('resume sends one sample after five watched seconds', () => {
+test('resume reports cumulative totals every five watched seconds', () => {
   const progress = new WatchProgress(42);
-  assert.deepEqual(watch(progress, 42, 18), [{ activeSeconds: 5, uniqueSeconds: 5 }]);
+  assert.deepEqual(watch(progress, 42, 18), [5, 10, 15].map(seconds => ({ activeSeconds: seconds, uniqueSeconds: seconds })));
 });
 
 // Exclude paused, buffered, background and skipped time.
@@ -36,7 +36,9 @@ test('rewatching adds active time and preserves distinct coverage', () => {
   progress.seek(1);
   assert.deepEqual(watch(progress, 1, 2, 4000), [{ activeSeconds: 5, uniqueSeconds: 3 }]);
   progress.interrupt();
-  assert.deepEqual(watch(progress, 3, 8, 10000), []);
+  assert.deepEqual(watch(progress, 3, 8, 10000), [{ activeSeconds: 10, uniqueSeconds: 8 }]);
+  assert.deepEqual(progress.flushView(), { activeSeconds: 13, uniqueSeconds: 11 });
+  assert.equal(progress.flushView(), undefined);
 });
 
 // Check the periodic and exit positions after resuming.

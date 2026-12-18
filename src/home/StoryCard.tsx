@@ -15,13 +15,6 @@ type Props = {
   fillWidth?: boolean;
 };
 
-// Keep large numbers readable on narrow cards.
-function formatViews(views: number) {
-  if (views < 1000) return String(views);
-  const unit = views >= 999950000 ? 1e9 : views >= 999950 ? 1e6 : 1e3;
-  return Number((views / unit).toFixed(1)) + (unit === 1e9 ? 'B' : unit === 1e6 ? 'M' : 'K');
-}
-
 /** Reset the image state whenever an editor replaces the cover. */
 export function StoryCard(props: Props) {
   const uri = resolveCoverUrl(props.story.coverUrl, baseURL);
@@ -79,7 +72,7 @@ function StoryArtwork({ story, index, open, bannerWidth, fillWidth, uri }: Props
               <Path d="M2 12Q12 -2 22 12Q12 26 2 12Z" stroke={colors.background} strokeWidth={2.5} strokeLinejoin="round" fill="none" />
               <Circle cx={12} cy={12} r={3.5} stroke={colors.ink} strokeWidth={1.5} fill={colors.background} />
             </Svg>
-            <Text numberOfLines={1} style={styles.count}>{formatViews(views)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.count}>{views.toLocaleString()}</Text>
           </View>
         </View>
         <Text numberOfLines={2} style={[styles.title, !!bannerWidth && styles.large]}>{story.title}</Text>

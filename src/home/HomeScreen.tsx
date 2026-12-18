@@ -1,7 +1,8 @@
+import { useIsFocused } from '@react-navigation/native';
+import { waitForViews } from '../services/progress';
 import { ReleaseBell } from './ReleaseBell';
-import { CoinBalance } from '../screens/CoinBalance';
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
-import { ThemeToggle } from '../theme/ThemeToggle';
+import { ScreenHeader } from '../screens/ScreenHeader';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +14,7 @@ import type { HomeProps } from '../navigation/HomeStack';
 
 /** Load the catalogue and keep the previous results visible during refresh. */
 export function HomeScreen({ navigation }: HomeProps) {
+  const focused = useIsFocused();
   const styles = useStyles();
   const palette = usePalette();
   const [revision, setRevision] = useState(0);
@@ -31,6 +33,8 @@ export function HomeScreen({ navigation }: HomeProps) {
     setLoading(true);
     setFailed(false);
     try {
+      await waitForViews();
+      if (controller.signal.aborted) return;
       const home = await getHome(controller.signal);
       if (!controller.signal.aborted) {
         setData(home);
@@ -44,12 +48,12 @@ export function HomeScreen({ navigation }: HomeProps) {
     }
   }
 
-  // Fetch on mount and cancel requests when the session ends.
+  // Refresh series counts on return from playback.
   useEffect(() => {
-    void reload();
+    if (focused) void reload();
     // Stop all catalogue and history lookups.
     return () => request.current?.abort();
-  }, []);
+  }, [focused]);
 
   /** Navigate with the selected title, regardless of its source row. */
   function openDrama(story: Story) {
@@ -88,16 +92,13 @@ export function HomeScreen({ navigation }: HomeProps) {
   ));
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
+    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+      <ScreenHeader title={<>Mint <Text style={styles.highlight}>Stories</Text></>}>
+        <ReleaseBell navigation={navigation} />
+      </ScreenHeader>
       <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload}
           colors={[colors.primary]} tintColor={colors.primary} progressBackgroundColor={palette.surface} />}>
-        <View style={styles.header}>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Mint <Text style={styles.highlight}>Stories</Text></Text>
-          <CoinBalance />
-          <ReleaseBell navigation={navigation} />
-          <ThemeToggle />
-        </View>
         {!data && loading && <HomeSkeleton />}
         {failed && <HomeNotice message="Couldn’t load stories. Check your connection." retry={reload} />}
         {!!data?.banners.length && <StoryStrip stories={data.banners} open={openDrama} />}
@@ -123,9 +124,7 @@ export function HomeScreen({ navigation }: HomeProps) {
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.surface },
-  content: { gap: 22, paddingTop: 14, paddingBottom: 36, flexGrow: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 10 },
-  heading: { flex: 1, fontSize: 28, fontWeight: '900', color: palette.text, letterSpacing: -1 },
+  content: { gap: 22, paddingTop: 22, paddingBottom: 36, flexGrow: 1 },
   highlight: { color: colors.primary },
   chips: { paddingHorizontal: 20, gap: 10 },
   chip: {

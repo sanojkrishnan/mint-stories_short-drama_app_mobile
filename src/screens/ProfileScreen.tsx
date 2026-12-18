@@ -1,36 +1,38 @@
+import { FieldNotice } from './ProfileFields';
+import { ProfileAction } from './ProfileAction';
+import { ProfileShortcuts } from './ProfileShortcuts';
+import { ProfileSupport } from './ProfileSupport';
 import { useEffect, useState } from 'react';
 import { CountrySelector, defaultCountry } from './CountrySelector';
 import { googleAvailability, startGoogleSignIn } from '../services/googleSignIn';
 import { MintCoin } from '../theme/MintCoin';
-import { CoinBalance } from './CoinBalance';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/min';
 import { useIsFocused } from '@react-navigation/native';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { apiClient, type ApiResponse } from '../services/apiClient';
-import { saveTokens } from '../services/tokenStorage';
-import { ThemeToggle } from '../theme/ThemeToggle';
-import { usePalette, useThemeControls } from '../theme/ThemeProvider';
+import { PasswordPanel } from './PasswordPanel';
+import { ScreenHeader } from './ScreenHeader';
+import { usePalette } from '../theme/ThemeProvider';
 import { colors } from '../theme/colors';
 
-type Profile = { googleWebClientId?: string | null; type: 'guest' | 'registered'; email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string };
-type Session = { accessToken: string; refreshToken: string; expiresIn: number };
+type Profile = { hasPassword?: boolean; googleWebClientId?: string | null; type: 'guest' | 'registered'; email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string };
 
 // Verify guest contact details and display the signed-in profile.
 export function ProfileScreen() {
   const focused = useIsFocused();
-  const { text, surface, dark } = usePalette();
-  const theme = useThemeControls();
-  const { top } = useSafeAreaInsets();
+  const { text, surface } = usePalette();
   const [profile, setProfile] = useState<Profile>();
+  const [recovering, setRecovering] = useState(false);
+  const [passwordMode, setPasswordMode] = useState(true);
   const [phoneMode, setPhoneMode] = useState(true);
   const [country, setCountry] = useState(defaultCountry);
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [challenge, setChallenge] = useState<{ phone?: string; email?: string; idToken?: string; displayName?: string }>();
-  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleError, setGoogleError] = useState('');
   const [message, setMessage] = useState('');
   const field = { color: text, borderColor: text + '26', backgroundColor: text + '06', fontSize: 16, minHeight: 52, borderWidth: 1, padding: 14, borderRadius: 12 };
 
@@ -43,10 +45,12 @@ export function ProfileScreen() {
   // Serialize actions and present delivery or verification errors inline.
   async function run(action: () => Promise<void>) {
     setBusy(true);
+    setGoogleError('');
     setMessage('');
     try { await action(); }
     catch (error) {
-      setMessage(axios.isAxiosError(error) ? error.response?.data?.message || 'Please retry.'
+      const showError = action === google ? setGoogleError : setMessage;
+      showError(axios.isAxiosError(error) ? error.response?.data?.message || 'Please retry.'
         : error instanceof Error ? error.message : 'Please retry.');
     } finally { setBusy(false); }
   }
@@ -54,17 +58,28 @@ export function ProfileScreen() {
   // Reload when the viewer switches tabs.
   useEffect(() => { if (focused) void run(refresh); }, [focused]);
 
-  // Send a challenge to a normalized email or international phone.
-  async function send() {
+  // Normalize identifiers consistently for code and password sign-in.
+  function destination() {
+    setMessage('');
     const address = contact.trim();
     const number = phoneMode ? parsePhoneNumberFromString(address, country.iso as CountryCode) : undefined;
     if (phoneMode && (!number?.isPossible() || '+' + number.countryCallingCode !== country.dial)) {
-      throw new Error('Check your phone number and country code.');
+      setMessage('Check your phone number and country code.');
+      return undefined;
     }
-    if (!phoneMode && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error('Enter a valid email address.');
-    const destination = number ? { phone: number.number } : { email: address };
-    await apiClient.post('/auth/otp/request', destination);
-    setChallenge({ ...destination, displayName: name.trim() });
+    if (!phoneMode && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
+      setMessage('Enter a valid email address.');
+      return undefined;
+    }
+    return number ? { phone: number.number } : { email: address };
+  }
+
+  // Send a challenge for signup.
+  async function send() {
+    const contact = destination();
+    if (!contact) return;
+    await apiClient.post('/auth/otp/request', contact);
+    setChallenge({ ...contact, displayName: name.trim() });
   }
 
   // Ask the server to verify Google identity and deliver an email challenge.
@@ -74,39 +89,35 @@ export function ProfileScreen() {
     if (verification) setChallenge(verification);
   }
 
-  // Replace guest credentials only after a successful OTP exchange.
-  async function verify() {
-    const result = await apiClient.post<ApiResponse<Session>>('/auth/otp/verify', { ...challenge, code });
-    const { accessToken, refreshToken, expiresIn } = result.data.data;
-    await saveTokens({ accessToken, refreshToken, expiresAt: Date.now() + expiresIn * 1000 });
+  // Remove previous guest form data before displaying the member account.
+  async function finishSignIn() {
+    setName('');
     setChallenge(undefined);
-    setCode('');
     setContact('');
     await refresh();
+    setPasswordMode(true);
   }
 
   const label = { color: text, fontWeight: '600' as const, fontSize: 14 };
   const googleIssue = googleAvailability(profile?.googleWebClientId);
-  const disabled = busy || (challenge ? code.length !== 6 : !name.trim() || !contact.trim());
+  const disabled = busy || !name.trim() || !contact.trim();
 
   // Switch input methods without losing the public name.
   function method(phone: boolean) {
     const selected = phone === phoneMode;
     return <Pressable accessibilityRole="tab" accessibilityState={{ selected }} disabled={busy}
-      onPress={() => { if (!selected) { setPhoneMode(phone); setContact(''); setMessage(''); } }}
+      onPress={() => { if (!selected) { setPhoneMode(phone); setGoogleError(''); setContact(''); setMessage(''); } }}
       style={{ flex: 1, alignItems: 'center', padding: 12, borderRadius: 12,
-        backgroundColor: selected ? surface : 'transparent' }}>
-      <Text style={[label, { color: selected ? colors.primary : text }]}>{phone ? 'Phone' : 'Email'}</Text>
+        minHeight: 46, justifyContent: 'center', backgroundColor: selected ? text : 'transparent' }}>
+      <Text style={[label, { color: selected ? surface : text }]}>{phone ? 'Phone' : 'Email'}</Text>
     </Pressable>;
   }
 
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: surface }}
     behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: top + 12, gap: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={{ flex: 1, color: text, fontWeight: '800', fontSize: 26 }}>Profile</Text>
-        {profile && <CoinBalance balance={profile.coins} />}<ThemeToggle />
-      </View>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
+    <ScreenHeader title="Profile" balance={profile?.coins ?? null} />
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 16, gap: 16 }}>
       {profile?.type === 'registered' && <View style={{ backgroundColor: colors.primary + '14', padding: 24,
         borderRadius: 24, gap: 8, alignItems: 'center' }}>
         <Text style={{ color: colors.background, backgroundColor: colors.primary, fontSize: 30,
@@ -116,73 +127,63 @@ export function ProfileScreen() {
         <Text style={{ color: text, fontSize: 22, fontWeight: '800' }}>{profile.displayName || 'Member'}</Text>
         <Text style={{ color: text }}>{profile.email || profile.phone}</Text>
       </View>}
+      {profile && !challenge && !recovering && <ProfileShortcuts />}
+      {profile?.type === 'registered' && <PasswordPanel account={profile} onSuccess={refresh} />}
       {profile?.type === 'guest' && <>
-        <View style={{ gap: 8, backgroundColor: colors.primary + '16', borderRadius: 22, padding: 20 }}>
+        {!challenge && !recovering && <View style={{ gap: 8, backgroundColor: colors.primary + '16', borderRadius: 22, padding: 20 }}>
           <Text style={{ fontWeight: '700', color: colors.primary }}>Guest  /  {profile.remainingPreviews} free episodes left</Text>
           <Text style={{ fontSize: 24, fontWeight: '800', color: text }}>
-            {challenge ? 'Check your ' + (challenge.phone ? 'messages' : 'email') : 'Sign in to Mint Stories'}
+            {passwordMode ? 'Sign in to Mint Stories' : 'Create an account'}
           </Text>
-          <Text style={{ color: text, lineHeight: 21 }}>{challenge
-            ? 'Enter the six-digit code sent to ' + (challenge.email || challenge.phone)
-            : 'Like, comment and save your favorites.'}</Text>
-          {!challenge && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <MintCoin /><Text style={label}>100 Mint Coins for new members</Text>
-          </View>}
-        </View>
-        {challenge ? <TextInput style={[field, { letterSpacing: 8, textAlign: 'center', fontSize: 24 }]}
-          keyboardType="number-pad" textContentType="oneTimeCode" maxLength={6} autoFocus
-          value={code} onChangeText={value => setCode(value.replace(/\D/g, ''))} accessibilityLabel="Verification code" />
+          <Text style={{ color: text, lineHeight: 21 }}>Like, comment and save your favorites.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <MintCoin /><Text style={[label, { flexShrink: 1 }]}>100 Mint Coins for new members</Text>
+          </View>
+        </View>}
+        {challenge ? <PasswordPanel challenge={challenge} onSuccess={finishSignIn}
+          onDuplicate={notice => { setChallenge(undefined); setPasswordMode(true); setMessage(notice); }}
+          cancel={() => { setChallenge(undefined); setPasswordMode(true); setMessage(''); }} />
           : <>
+            {!recovering && <>
+            {!passwordMode && <ProfileAction title="Sign in with password" disabled={busy}
+              onPress={() => { setPasswordMode(true); setMessage(''); }} />}
             <View style={{ flexDirection: 'row', backgroundColor: text + '0D', padding: 4, borderRadius: 16 }}>
               {method(true)}{method(false)}
             </View>
-            <View style={{ gap: 8 }}>
+            {!passwordMode && <View style={{ gap: 8 }}>
               <Text style={label}>Display name</Text>
               <TextInput style={field} maxLength={80} autoCapitalize="words" autoComplete="name"
                 placeholder="Your name on comments" placeholderTextColor={text + '80'} value={name} onChangeText={setName} />
-            </View>
+            </View>}
             <View style={{ gap: 8 }}>
               <Text style={label}>{phoneMode ? 'Phone number' : 'Email address'}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {phoneMode && <CountrySelector country={country} select={setCountry} />}
-                <TextInput key={String(phoneMode)} style={[field, { flex: 1 }]} placeholderTextColor={text + '80'}
+                {phoneMode && <CountrySelector country={country} select={next => { setCountry(next); setMessage(''); }} />}
+                <TextInput key={String(phoneMode)} style={[field, { flex: 1, minWidth: 0 }]} placeholderTextColor={text + '80'}
                   keyboardType={phoneMode ? 'phone-pad' : 'email-address'} autoCapitalize="none" autoCorrect={false}
-                  placeholder={phoneMode ? 'Phone number' : 'you@example.com'} value={contact} onChangeText={setContact} />
+                  placeholder={phoneMode ? 'Phone number' : 'you@example.com'} value={contact} onChangeText={value => { setContact(value); setMessage(''); }} />
               </View>
+              <FieldNotice message={message} />
             </View>
-          </>}
-        {!!message && <Text accessibilityRole="alert" style={label}>{message}</Text>}
-        <Pressable accessibilityRole="button" disabled={disabled} onPress={() => run(challenge ? verify : send)}
-          style={{ backgroundColor: colors.primary, borderRadius: 16, padding: 17, opacity: disabled ? 0.55 : 1 }}>
-          <Text style={{ textAlign: 'center', color: colors.background, fontSize: 16, fontWeight: '800' }}>
-            {busy ? 'Please wait...' : challenge ? 'Verify and sign in' : 'Send verification code'}
-          </Text>
-        </Pressable>
-        {challenge ? <Pressable disabled={busy} onPress={() => { setChallenge(undefined); setCode(''); setMessage(''); }}>
-          <Text style={{ textAlign: 'center', color: colors.primary, fontWeight: '700', padding: 10 }}>Start again</Text>
-        </Pressable> : <>
+            </>}
+        {passwordMode ? <PasswordPanel onRecovering={setRecovering} key={phoneMode ? 'phone' : 'email'} destination={destination} contactKey={country.iso + contact} onSuccess={finishSignIn}
+          cancel={() => { setMessage(''); setGoogleError(''); setPasswordMode(false); }} /> : <>
+        <ProfileAction primary disabled={disabled} onPress={() => run(send)}
+          title={busy ? 'Please wait...' : phoneMode ? 'Send SMS code' : 'Send email code'} />
+        </>}
+          {!recovering && <>
           <Text style={{ textAlign: 'center', color: text, opacity: 0.6 }}>or</Text>
-          <Pressable accessibilityRole="button" disabled={busy || !!googleIssue} onPress={() => run(google)}
-            style={[field, { opacity: googleIssue ? 0.55 : 1 }]}>
-            <Text style={[label, { textAlign: 'center', fontSize: 16 }]}>Continue with Google</Text>
-          </Pressable>
+          <ProfileAction title="Continue with Google" disabled={busy || !!googleIssue} onPress={() => run(google)} />
+          <FieldNotice message={googleError} />
           {!!googleIssue && <Text style={{ color: text, textAlign: 'center' }}>{googleIssue}</Text>}
+          </>}
         </>}
       </>}
       {!profile && <Pressable disabled={busy} onPress={() => run(refresh)}>
         <Text style={label}>{busy ? 'Loading profile...' : message + ' Tap to retry.'}</Text>
       </Pressable>}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16,
-        borderTopWidth: 1, borderColor: text + '26' }}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={[label, { fontSize: 16 }]}>Use device theme</Text>
-          <Text style={{ color: text, opacity: 0.75 }}>
-            {theme.automatic ? 'Following device' : 'Manual'} / {dark ? 'Dark' : 'Light'}
-          </Text>
-        </View>
-        <Switch accessibilityLabel="Use device theme" value={theme.automatic} disabled={theme.busy}
-          onValueChange={theme.setAutomatic} trackColor={{ true: colors.primary, false: text + '40' }} />
-      </View>
+      <ProfileSupport />
     </ScrollView>
+    </SafeAreaView>
   </KeyboardAvoidingView>;
 }

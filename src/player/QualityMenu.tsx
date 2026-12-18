@@ -1,4 +1,4 @@
-﻿import { useLayoutEffect, useState } from 'react';
+﻿import { useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setSeriesQuality, type Playback } from '../services/playback';
@@ -35,6 +35,7 @@ type Props = {
 export function QualityMenu({ episodeId, source, visible, setVisible, reload, setControl }: Props) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  const pending = useRef(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const fallback = source.preferred !== source.quality;
@@ -53,13 +54,14 @@ export function QualityMenu({ episodeId, source, visible, setVisible, reload, se
 
   // Prevent a swipe to the next episode before the server confirms the setting.
   function close() {
-    if (!saving) setVisible(false);
+    if (!pending.current) setVisible(false);
   }
 
   // Refresh the signed playlist only after a successful preference update.
   async function choose(quality: string) {
-    if (saving) return;
+    if (pending.current) return;
     if (quality === source.preferred) return close();
+    pending.current = true;
     setSaving(true);
     setFailed(false);
     try {
@@ -69,6 +71,7 @@ export function QualityMenu({ episodeId, source, visible, setVisible, reload, se
     } catch {
       setFailed(true);
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   }
@@ -110,7 +113,7 @@ export function QualityMenu({ episodeId, source, visible, setVisible, reload, se
           {failed && <Text accessibilityRole="alert" style={{ color: palette.text }}>
             Could not save quality. Select an option to retry.
           </Text>}
-          <ScrollView>{['auto', ...source.qualities].map(renderOption)}</ScrollView>
+          <ScrollView style={{ flexShrink: 1 }}>{['auto', ...source.qualities].map(renderOption)}</ScrollView>
         </View>
       </Modal>
     </>

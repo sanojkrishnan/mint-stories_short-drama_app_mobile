@@ -1,6 +1,5 @@
 import { createThemeStyles } from '../theme/ThemeProvider';
-import { ThemeToggle } from '../theme/ThemeToggle';
-import { CoinBalance } from '../screens/CoinBalance';
+import { ScreenHeader } from '../screens/ScreenHeader';
 import { useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -84,12 +83,8 @@ export function LibraryScreen({ navigation }: LibraryProps) {
   const favorites = segment === 'favorites';
   const empty = favorites ? 'Your favorite stories will appear here.' : 'Start an episode to see it here.';
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <View style={styles.header}>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.title}>Library</Text>
-        <CoinBalance />
-        <ThemeToggle />
-      </View>
+    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+      <ScreenHeader title="Library" />
       <View style={styles.segments}>
         {renderSegment('favorites')}
         {renderSegment('history')}
@@ -106,8 +101,6 @@ export function LibraryScreen({ navigation }: LibraryProps) {
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.surface },
-  header: { flexDirection: 'row', alignItems: 'center', paddingRight: 10, marginTop: 12 },
-  title: { flex: 1, color: palette.text, fontSize: 30, fontWeight: '800', marginHorizontal: 20 },
   segments: { flexDirection: 'row', marginHorizontal: 20, marginVertical: 18, borderWidth: 1,
     borderColor: colors.primary, borderRadius: 24, padding: 3 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: 22 },

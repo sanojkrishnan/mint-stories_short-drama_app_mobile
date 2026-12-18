@@ -1,6 +1,5 @@
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
-import { ThemeToggle } from '../theme/ThemeToggle';
-import { CoinBalance } from '../screens/CoinBalance';
+import { ScreenHeader } from '../screens/ScreenHeader';
 import { usePagedList } from './usePagedList';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, FlatList, StyleSheet, Text, View } from 'react-native';
@@ -42,18 +41,15 @@ export function DiscoverScreen({ navigation }: DiscoverProps) {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <View style={styles.header}>
-        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">Discover</Text>
+    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+      <ScreenHeader title="Discover">
         <Pressable onPress={openSearch} style={styles.search} accessibilityRole="button" accessibilityLabel="Search">
           <Svg width={24} height={24} viewBox="0 0 24 24">
             <Path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"
               fill="none" stroke={palette.text} strokeWidth={2} strokeLinecap="round" />
           </Svg>
         </Pressable>
-        <CoinBalance />
-        <ThemeToggle />
-      </View>
+      </ScreenHeader>
       <View>
         <CategoryFilters key={attempt} category={category} setCategory={setCategory} />
       </View>
@@ -102,10 +98,7 @@ function CategoryFilters({ category, setCategory }: { category: string; setCateg
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.surface },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingLeft: 20, paddingRight: 10, paddingTop: 12 },
   search: { padding: 11 },
-  title: { flex: 1, fontSize: 30, fontWeight: '800', color: palette.text },
   filters: { gap: 8, paddingHorizontal: 20, paddingVertical: 16 },
   chip: { paddingHorizontal: 18, paddingVertical: 12, borderWidth: 1, borderColor: colors.primary, borderRadius: 24 },
   active: { backgroundColor: colors.primary },

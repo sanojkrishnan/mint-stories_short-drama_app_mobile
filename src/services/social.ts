@@ -17,6 +17,11 @@ export async function getSocialState(id: string, signal: AbortSignal) {
   return response.data.data;
 }
 
+// Count a successful native handoff without delaying the player on network errors.
+export async function recordEpisodeShare(id: string) {
+  await apiClient.post('/episodes/' + id + '/share').catch(() => undefined);
+}
+
 // Ask for an explicit state so retries cannot reverse the selection.
 export async function setEpisodeLike(id: string, liked: boolean) {
   const response = await apiClient.request<ApiResponse<Pick<SocialState, 'liked' | 'likeCount'>>>({

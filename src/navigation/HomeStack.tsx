@@ -1,13 +1,13 @@
 import { DramaScreen } from '../drama/DramaScreen';
-import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackHeaderProps, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { PlayerScreen } from '../player/PlayerScreen';
 import type { Episode } from '../services/drama';
 import { HomeScreen } from '../home/HomeScreen';
 import { DiscoverScreen } from '../catalogue/DiscoverScreen';
 import { SearchScreen } from '../catalogue/SearchScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
-import { usePalette } from '../theme/ThemeProvider';
-import { ThemeToggle } from '../theme/ThemeToggle';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenHeader } from '../screens/ScreenHeader';
 
 type HomeRoutes = {
   Catalogue: undefined;
@@ -15,7 +15,7 @@ type HomeRoutes = {
   Saved: undefined;
   Search: undefined;
   Drama: { dramaId: string };
-  Player: { continued?: boolean; seriesTitle?: string; coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
+  Player: { eligible: number[]; continued?: boolean; seriesTitle?: string; coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
 };
 
 export type HomeProps = NativeStackScreenProps<HomeRoutes, 'Catalogue'>;
@@ -42,16 +42,17 @@ export function LibraryStack() {
   return <StoryStack start="Saved" />;
 }
 
-// Mount a separate toggle in each native header.
-function renderThemeToggle() {
-  return <ThemeToggle />;
+// Keep back navigation on detail pages while sharing tab header dimensions.
+function renderHeader({ navigation, options }: NativeStackHeaderProps) {
+  return <SafeAreaView edges={['left', 'right']}>
+    <ScreenHeader title={options.title} back={navigation.goBack} />
+  </SafeAreaView>;
 }
 
 // Share detail and playback routes across catalogue tabs.
 function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
-  const palette = usePalette();
   return (
-    <Stack.Navigator initialRouteName={start} screenOptions={{ headerRight: renderThemeToggle, headerTintColor: palette.text, headerShadowVisible: false }}>
+    <Stack.Navigator initialRouteName={start} screenOptions={{ header: renderHeader }}>
       <Stack.Screen name="Catalogue" component={HomeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Browse" component={DiscoverScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Saved" component={LibraryScreen} options={{ headerShown: false }} />

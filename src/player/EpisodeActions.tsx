@@ -1,8 +1,11 @@
 ﻿import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRoute } from '@react-navigation/native';
+import type { PlayerProps } from '../navigation/HomeStack';
+import { shareSeries } from '../services/shareSeries';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { setFavorite } from '../services/drama';
-import { getSocialState, setEpisodeLike, type SocialState } from '../services/social';
+import { getSocialState, recordEpisodeShare, setEpisodeLike, type SocialState } from '../services/social';
 import { colors } from '../theme/colors';
 import { CommentsSheet } from './CommentsSheet';
 
@@ -15,6 +18,7 @@ const paths = {
 };
 type Props = {
   banner: boolean;
+  thumbnailUrl?: string;
   openEpisodes: () => void;
   episodeId: string;
   dramaId: string;
@@ -31,7 +35,8 @@ function formatCount(count: number) {
 }
 
 // Keep requests and controls scoped to the mounted episode.
-export function EpisodeActions({ banner, openEpisodes, episodeId, dramaId, number, commenting, setCommenting }: Props) {
+export function EpisodeActions({ banner, thumbnailUrl, openEpisodes, episodeId, dramaId, number, commenting, setCommenting }: Props) {
+  const { coverUrl, synopsis } = useRoute<PlayerProps['route']>().params;
   const [state, setState] = useState<SocialState>();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -78,7 +83,8 @@ export function EpisodeActions({ banner, openEpisodes, episodeId, dramaId, numbe
       if (action === 'like') updateState(await setEpisodeLike(episodeId, !state.liked));
       if (action === 'favorite') updateState({ favorite: await setFavorite(dramaId, !state.favorite) });
       if (action === 'share') {
-        await Share.share({ message: 'Watch ' + state.title + ' · Episode ' + number + ' on Mint Stories' });
+        const shared = await shareSeries(state.title, number, synopsis, coverUrl, thumbnailUrl);
+        if (shared) void recordEpisodeShare(episodeId);
       }
     } catch {
       Alert.alert('Could not complete this action', 'Please try again.');

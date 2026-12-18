@@ -94,8 +94,8 @@ export function ReleaseBell({ navigation }: Pick<HomeProps, 'navigation'>) {
   const unread = items.length > 0 && seen !== undefined && items[0].id !== seen;
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'New notifications' : 'Notifications'}
-      onPress={() => { setOpen(true); void refresh(); }} style={{ padding: 10 }}>
-      <Svg width={23} height={23} viewBox="0 0 24 24">
+      onPress={() => { setOpen(true); void refresh(); }} style={{ padding: 11 }}>
+      <Svg width={24} height={24} viewBox="0 0 24 24">
         <Path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 20q2 3 4 0" fill="none"
           stroke={text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>

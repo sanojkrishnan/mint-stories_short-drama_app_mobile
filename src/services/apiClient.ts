@@ -1,7 +1,21 @@
+import Constants from 'expo-constants';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { clearTokens, readTokens, saveTokens, type Tokens } from './tokenStorage';
 
-export const baseURL = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
+// Follow the local Metro host on Wi-Fi changes while keeping the API port.
+function developmentAddress(configured?: string) {
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  const privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/;
+  if (!host || !configured?.startsWith('http://') || !privateAddress.test(host) ||
+      !/^\d+\.\d+\.\d+\.\d+$/.test(host)) return configured;
+  const api = new URL(configured);
+  if (!privateAddress.test(api.hostname)) return configured;
+  api.hostname = host;
+  return api.href;
+}
+
+const configuredAddress = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
+export const baseURL = __DEV__ ? developmentAddress(configuredAddress) : configuredAddress;
 const options = { baseURL, timeout: 15000 };
 const authentication = axios.create(options);
 export const apiClient = axios.create(options);
@@ -28,12 +42,37 @@ export async function requestSession(refreshToken?: string) {
   const response = await authentication.post<ApiResponse<TokenResponse>>(
     path, refreshToken ? { refreshToken } : {},
   );
-  const session = response.data.data;
+  return storeSession(response.data.data);
+}
+
+// Store only the issued token pair, never credentials or verification codes.
+export function storeSession(session: TokenResponse) {
   return saveTokens({
     accessToken: session.accessToken,
     refreshToken: session.refreshToken,
     expiresAt: Date.now() + session.expiresIn * 1000,
   });
+}
+
+// Revoke the active refresh token and reset cached screens to a guest session.
+export async function signOut() {
+  await pendingRefresh?.catch(() => undefined);
+  const current = await readTokens();
+  try {
+    if (current) await authentication.post('/auth/logout', { refreshToken: current.refreshToken });
+  } finally {
+    await clearTokens();
+    sessionExpired?.();
+  }
+}
+
+// Preserve the guest session when verifying a signup or Google challenge.
+export async function passwordSession(action: 'login' | 'reset' | 'change' | 'verify', body: object) {
+  if (!__DEV__ && !baseURL?.startsWith('https://')) throw new Error('Password sign-in requires a secure connection.');
+  await pendingRefresh?.catch(() => undefined);
+  const client = action === 'change' || action === 'verify' ? apiClient : authentication;
+  const result = await client.post<ApiResponse<TokenResponse>>(action === 'verify' ? '/auth/otp/verify' : '/auth/password/' + action, body);
+  await storeSession(result.data.data);
 }
 
 /** Reuse a newer pair when an earlier request reports a late 401. */
@@ -64,8 +103,23 @@ export function refreshSession(accessToken: string) {
   return pendingRefresh;
 }
 
+// Only send credentials to relative endpoints on the configured API.
+function checkDestination(config: InternalAxiosRequestConfig) {
+  if (!baseURL || config.baseURL !== baseURL || !config.url?.startsWith('/') ||
+      config.url.startsWith('//') || config.url.includes('\\')) {
+    throw new Error('Invalid API destination.');
+  }
+  const address = new URL(baseURL);
+  if ((address.protocol !== 'https:' && !(__DEV__ && address.protocol === 'http:')) ||
+      address.username || address.password || address.search || address.hash) {
+    throw new Error('Check the secure API address.');
+  }
+  return config;
+}
+
 /** Attach the latest secure credentials to catalogue requests. */
 async function authorize(config: InternalAxiosRequestConfig) {
+  checkDestination(config);
   const tokens = await readTokens();
   if (tokens) config.headers.set('Authorization', 'Bearer ' + tokens.accessToken);
   return config;
@@ -82,5 +136,6 @@ async function retryUnauthorized(error: unknown) {
   return apiClient.request(config);
 }
 
+authentication.interceptors.request.use(checkDestination);
 apiClient.interceptors.request.use(authorize);
 apiClient.interceptors.response.use(undefined, retryUnauthorized);

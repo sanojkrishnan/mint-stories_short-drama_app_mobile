@@ -45,9 +45,9 @@ export function DramaScreen({ route, navigation }: DramaProps) {
 
   // Pass only the initial catalogue prefix and selected episode to the player.
   function play(episode: Episode) {
-    if (!detail) return;
+    if (!detail?.eligible.includes(episode.episodeNumber)) return;
     navigation.navigate('Player', {
-      dramaId, seriesTitle: detail.drama.title, episodes: detail.episodes, coverUrl: detail.drama.coverUrl, synopsis: detail.drama.synopsis,
+      dramaId, eligible: detail.eligible, seriesTitle: detail.drama.title, episodes: detail.episodes, coverUrl: detail.drama.coverUrl, synopsis: detail.drama.synopsis,
       total: detail.lastReady, episodeNumber: episode.episodeNumber,
       positionSeconds: detail.current?._id === episode._id ? detail.positionSeconds : 0,
     });
@@ -75,7 +75,7 @@ export function DramaScreen({ route, navigation }: DramaProps) {
 // Virtualize the episode grid and request the next page as the viewer scrolls.
 function EpisodeList({ detail, play }: { detail: DramaDetail; play: (episode: Episode) => void }) {
   const styles = useStyles();
-  const start = detail.current ?? detail.episodes[0];
+  const start = detail.current ?? detail.episodes.find(item => detail.eligible.includes(item.episodeNumber));
 
   // Continue the same ordered catalogue snapshot.
   function load(page: number, signal: AbortSignal) {
@@ -91,16 +91,18 @@ function EpisodeList({ detail, play }: { detail: DramaDetail; play: (episode: Ep
 
   // Render the selected episode and its access state.
   function renderEpisode({ item }: { item: Episode }) {
+    const locked = !detail.eligible.includes(item.episodeNumber);
     const selected = detail.current?._id === item._id;
     // Open the chosen episode.
     function choose() {
       play(item);
     }
     return (
-      <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={choose}
-        accessibilityLabel={'Episode ' + item.episodeNumber}
-        style={[styles.tile, selected && styles.selected]}>
+      <Pressable accessibilityRole="button" disabled={locked} accessibilityState={{ selected, disabled: locked }} onPress={choose}
+        accessibilityLabel={'Episode ' + item.episodeNumber + (locked ? ', locked' : '')}
+        style={[styles.tile, locked && styles.locked, selected && styles.selected]}>
         <Text style={[styles.number, selected && styles.light]}>{item.episodeNumber}</Text>
+        {locked && <Text style={styles.lockLabel}>Locked</Text>}
       </Pressable>
     );
   }
@@ -144,6 +146,8 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   grid: { gap: 10 },
   tile: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3,
     flex: 1, maxWidth: '24%', minHeight: 48, padding: 6, borderWidth: 1, borderColor: colors.primary, borderRadius: 12 },
+  locked: { opacity: 0.55, flexDirection: 'column', borderColor: palette.text },
+  lockLabel: { color: palette.text, fontSize: 11 },
   selected: { backgroundColor: colors.primary },
   number: { color: palette.text, fontSize: 16, fontWeight: '600' },
   overlay: { flex: 1, justifyContent: 'flex-end' },

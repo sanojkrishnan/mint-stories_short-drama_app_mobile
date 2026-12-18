@@ -9,10 +9,10 @@ module.exports = function configure({ config }) {
   const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME?.trim() || client?.split('.').reverse().join('.');
   if (iosUrlScheme) plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme }]);
 
-  const android = { ...config.android };
+  const android = { ...config.android, allowBackup: false,
+    package: process.env.ANDROID_PACKAGE_NAME?.trim() || config.android?.package || 'com.voxmint.mintstories' };
   const ios = { ...config.ios };
   if (process.env.ANDROID_GOOGLE_SERVICES_FILE) android.googleServicesFile = process.env.ANDROID_GOOGLE_SERVICES_FILE;
-  if (process.env.ANDROID_PACKAGE_NAME) android.package = process.env.ANDROID_PACKAGE_NAME.trim();
   if (process.env.IOS_BUNDLE_IDENTIFIER) ios.bundleIdentifier = process.env.IOS_BUNDLE_IDENTIFIER.trim();
   return { ...config, android, ios, plugins };
 };

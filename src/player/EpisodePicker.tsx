@@ -7,6 +7,7 @@ import type { Episode } from '../services/drama';
 import { colors } from '../theme/colors';
 
 type Props = {
+  eligible: number[];
   total: number;
   dramaId: string;
   episodes: Episode[];
@@ -16,7 +17,7 @@ type Props = {
 };
 
 // Open an episode grid over the paused player.
-export function EpisodePicker({ total, dramaId, episodes, current, setVisible, selectEpisode }: Props) {
+export function EpisodePicker({ eligible, total, dramaId, episodes, current, setVisible, selectEpisode }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
 
@@ -45,7 +46,7 @@ export function EpisodePicker({ total, dramaId, episodes, current, setVisible, s
   function renderTile(number: number) {
     const episode = available.get(number);
     const selected = number === current;
-    const state = !episode ? 'Not ready' : '';
+    const state = !episode ? 'Not ready' : !eligible.includes(number) ? 'Locked' : '';
 
     // Select this episode and close the sheet.
     function choose() {
@@ -53,8 +54,8 @@ export function EpisodePicker({ total, dramaId, episodes, current, setVisible, s
     }
 
     return (
-      <Pressable key={number} accessibilityRole="button" accessibilityState={{ selected }}
-        onPress={choose} style={[styles.tile, selected && styles.selected]}>
+      <Pressable key={number} accessibilityRole="button" disabled={!!state} accessibilityState={{ selected, disabled: !!state }}
+        onPress={choose} style={[styles.tile, !!state && styles.disabled, selected && styles.selected]}>
         <Text style={[styles.text, selected && styles.light]}>{number}</Text>
         {!!state && <Text style={[styles.text, selected && styles.light]}>{state}</Text>}
       </Pressable>
@@ -75,7 +76,7 @@ export function EpisodePicker({ total, dramaId, episodes, current, setVisible, s
           <Pressable disabled={first === 1} onPress={previous} accessibilityRole="button" hitSlop={10}>
             <Text style={[styles.text, first === 1 && styles.disabled]}>Previous</Text>
           </Pressable>
-          <Text style={styles.text}>{first}?{last} / {total}</Text>
+          <Text style={styles.text}>{first} - {last} / {total}</Text>
           <Pressable disabled={last === total} onPress={next} accessibilityRole="button" hitSlop={10}>
             <Text style={[styles.text, last === total && styles.disabled]}>Next</Text>
           </Pressable>
@@ -92,7 +93,7 @@ export function EpisodePicker({ total, dramaId, episodes, current, setVisible, s
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
   disabled: { opacity: 0.4 },
-  backdrop: { flex: 1, backgroundColor: colors.ink, opacity: 0.5 },
+  backdrop: { flex: 1, backgroundColor: 'transparent' },
   sheet: { maxHeight: '70%', padding: 22, backgroundColor: palette.surface,
     borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },

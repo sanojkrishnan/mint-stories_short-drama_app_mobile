@@ -1,11 +1,13 @@
+import { VipBadge } from './VipPlans';
+import { StoreOffers } from './StoreOffers';
 import { useEffect, useState } from 'react';
 import { useIsFocused, useNavigation, type NavigationProp } from '@react-navigation/native';
-import { ScrollView, Text, TextInput, View, Pressable, Linking } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, Text, TextInput, View, Pressable, Linking, Share } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { apiClient, type ApiResponse } from '../services/apiClient';
 import { getWallet, watchAd, type Task, type Wallet } from '../services/rewards';
-import { ThemeToggle } from '../theme/ThemeToggle';
+import { ScreenHeader } from './ScreenHeader';
 import { usePalette } from '../theme/ThemeProvider';
 import { MintCoin, mintAmount } from '../theme/MintCoin';
 import { colors } from '../theme/colors';
@@ -16,18 +18,22 @@ export function RewardsScreen() {
   const focused = useIsFocused();
   const navigation = useNavigation<NavigationProp<{ Profile: undefined }>>();
   const { text, surface } = usePalette();
-  const { top } = useSafeAreaInsets();
   const [wallet, setWallet] = useState<Wallet>();
   const [guest, setGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   // Read confirmed task progress or invite a guest to sign in.
-  async function run(task?: Task, proof?: string) {
+  async function run(task?: Task | 'checkin', proof?: string) {
     setBusy(true);
     setMessage('');
     try {
-      if (!task) {
+      if (task === 'checkin') {
+        const latest = await getWallet();
+        if (latest.checkin.claimed) return setWallet(latest);
+        if (!latest.vipUntil) return setWallet(await watchAd(latest, 'checkin', latest.checkin.date));
+        await apiClient.post('/rewards/checkin', {});
+      } else if (!task) {
         const current = (await apiClient.get<ApiResponse<Profile>>('/me')).data.data;
         setGuest(current.type === 'guest');
         if (current.type === 'guest') return setWallet(undefined);
@@ -46,11 +52,10 @@ export function RewardsScreen() {
   // Avoid replacing an active ad session when returning to the app.
   useEffect(() => { if (focused) void run(); }, [focused]);
 
-  return <ScrollView style={{ backgroundColor: surface }} keyboardShouldPersistTaps="handled"
-    contentContainerStyle={{ padding: 20, paddingTop: top + 12, gap: 16 }}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-      <Text style={{ color: text, fontWeight: '800', fontSize: 28 }}>Rewards</Text><ThemeToggle />
-    </View>
+  return <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: surface }}>
+    <ScreenHeader title="Rewards" balance={guest ? 0 : wallet?.coins ?? null} />
+    <ScrollView keyboardShouldPersistTaps="handled"
+    contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
     {guest && <View style={{ backgroundColor: colors.primary + '12', borderRadius: 26, padding: 24,
       alignItems: 'center', gap: 14, borderWidth: 1, borderColor: colors.primary + '32' }}>
       <View style={{ backgroundColor: colors.primary + '18', borderRadius: 70, padding: 14, marginTop: 8 }}>
@@ -72,8 +77,31 @@ export function RewardsScreen() {
           <Text adjustsFontSizeToFit numberOfLines={1} style={{ flex: 1, color: colors.background,
             fontSize: 26, fontWeight: '800' }}>{mintAmount(wallet.coins)}</Text>
         </View>
-        <Text style={{ color: colors.background }}>{mintAmount(wallet.price)} per episode</Text>
+        {wallet.vipUntil ? <VipBadge active /> : <Text style={{ color: colors.background }}>
+          First 5 episodes free per series, then {mintAmount(wallet.price)} or ads
+        </Text>}
       </View>
+      {wallet.checkin?.coins.length === 7 && <View style={{ gap: 10 }}>
+        <Text style={{ color: text, fontWeight: '700', fontSize: 18 }}>Daily check-in</Text>
+        <View style={{ flexDirection: 'row', gap: 3 }}>
+          {wallet.checkin.coins.map((coins, index) => {
+            const current = index + 1 === wallet.checkin.day;
+            const done = index + 1 < wallet.checkin.day || (current && wallet.checkin.claimed);
+            return <View key={index} style={{ flex: 1, alignItems: 'center', paddingVertical: 10,
+              backgroundColor: colors.primary + (current ? '35' : '12'), borderRadius: 10, gap: 5 }}>
+              <Text style={{ color: text, fontSize: 12 }}>Day {index + 1}</Text>
+              <MintCoin size={22} />
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: text, fontWeight: '700' }}>
+                {done ? 'Done' : '+' + coins}
+              </Text>
+            </View>;
+          })}
+        </View>
+        <RewardButton title={wallet.checkin.claimed ? 'Checked in today' : (wallet.vipUntil ? 'Check in for ' : 'Watch 1 ad to check in for ') +
+          mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])} disabled={busy || wallet.checkin.claimed}
+          onPress={() => run('checkin')} />
+      </View>}
+      <StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy} confirmed={setWallet} />
       <Text style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>
       {wallet.tasks.length ? wallet.tasks.map(task =>
         <TaskCard key={task._id} task={task} pending={wallet.pending.includes(task._id)} busy={busy}
@@ -82,7 +110,8 @@ export function RewardsScreen() {
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
     {!guest && <RewardButton title={busy ? 'Please wait...' : 'Refresh rewards'} secondary
       disabled={busy} onPress={() => run()} />}
-  </ScrollView>;
+    </ScrollView>
+  </SafeAreaView>;
 }
 
 // Share touch feedback and sizing across sign-in, tasks and refresh.
@@ -109,13 +138,16 @@ function TaskCard({ task, pending, busy, submit }: {
   const [proof, setProof] = useState('');
   const { text } = usePalette();
   return <View style={{ gap: 12, borderRadius: 16, backgroundColor: colors.primary + '18', padding: 16 }}>
-    <Text style={{ color: text, fontWeight: '700', fontSize: 17 }}>{task.title}</Text>
+    <Text style={{ color: text, fontWeight: '700', fontSize: 17 }}>{task.title}{task.limit ? ' (' + task.count + '/' + task.limit + ')' : ''}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <MintCoin /><Text style={{ color: text, fontWeight: '700' }}>+{mintAmount(task.coins)}</Text>
     </View>
     {pending ? <Text style={{ color: text }}>Awaiting review</Text> : <>
       {task.kind === 'manual' && <>
-        {task.url && <RewardButton title="Open task" secondary onPress={() => Linking.openURL(task.url!)} />}
+        {task.builtin === 'invite' || task.builtin === 'share' ?
+          <RewardButton title={task.builtin === 'invite' ? 'Invite friends' : 'Share with friends'} secondary
+            onPress={() => Share.share({ message: ('Watch Mint Stories with me! ' + (task.url || '')).trim() })} />
+          : task.url && <RewardButton title="Open task" secondary onPress={() => Linking.openURL(task.url!)} />}
         <TextInput placeholder="Your social handle or proof" maxLength={300} value={proof} onChangeText={setProof}
           style={{ color: text, padding: 10, borderBottomWidth: 1, borderColor: text }} placeholderTextColor={text + '99'} />
       </>}

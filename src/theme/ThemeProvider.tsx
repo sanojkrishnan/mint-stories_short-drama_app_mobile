@@ -1,6 +1,5 @@
 ﻿import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, StatusBar, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import { ThemeIcon } from './ThemeIcon';
 import { colors } from './colors';
 
@@ -11,13 +10,10 @@ type Origin = { x: number; y: number; dark: boolean; width: number; height: numb
 type Controls = {
   target: boolean;
   busy: boolean;
-  automatic: boolean;
-  setAutomatic: (enabled: boolean) => void;
   toggle: (x: number, y: number) => void;
 };
 const PaletteContext = createContext<Palette>(light);
 const ToggleContext = createContext<Controls | null>(null);
-const key = 'mint.appearance';
 
 // Return the active palette without subscribing to animation frames.
 export function usePalette() {
@@ -47,45 +43,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [choice, setChoice] = useState<boolean>();
   const [origin, setOrigin] = useState<Origin>();
-  const [restored, setRestored] = useState(false);
   const root = useRef<ComponentRef<typeof View>>(null);
   const locked = useRef(false);
   const [progress] = useState(() => new Animated.Value(0));
   const active = choice ?? (system === 'dark');
   const palette = active ? dark : light;
 
-  // Prefer an explicit choice and fall back to the device appearance.
-  useEffect(() => {
-    let mounted = true;
-    // Leave system mode active if device storage is inaccessible.
-    async function restore() {
-      try {
-        const saved = await SecureStore.getItemAsync(key);
-        if (mounted && !locked.current && (saved === 'dark' || saved === 'light')) setChoice(saved === 'dark');
-      } catch {
-        console.warn('Could not restore theme.');
-      } finally {
-        if (mounted) setRestored(true);
-      }
-    }
-    void restore();
-    // Ignore late storage reads.
-    return () => { mounted = false; };
-  }, []);
-
-  // Persist explicit changes only, so a failed startup read cannot erase a saved choice.
-  function saveChoice(next: boolean | undefined) {
-    setChoice(next);
-    const write = next === undefined
-      ? SecureStore.deleteItemAsync(key)
-      : SecureStore.setItemAsync(key, next ? 'dark' : 'light');
-    void write.catch(() => console.warn('Could not save theme.'));
-  }
-
-  // Turn off automatic changes without changing the current appearance.
-  function setAutomatic(enabled: boolean) {
-    if (!locked.current) saveChoice(enabled ? undefined : active);
-  }
+  // Reset manual overrides when the device switches appearance.
+  useEffect(() => { setChoice(undefined); }, [system]);
 
   // Prevent overlapping transitions while a reveal is active.
   function toggle(windowX: number, windowY: number) {
@@ -106,14 +71,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       toValue: fading ? 2 : 1, duration: fading ? 150 : 500,
       easing: Easing.bezier(0.35, 0, 0.35, 1), useNativeDriver: true,
     });
-    // Persist only completed switches and unlock after the fade.
+    // Apply only completed switches and unlock after the fade.
     animation.start(({ finished }) => {
       if (!finished) return;
       if (fading) {
         locked.current = false;
         setOrigin(undefined);
       } else {
-        saveChoice(origin.dark);
+        setChoice(origin.dark);
       }
     });
     // Cancel pending animation callbacks during teardown.
@@ -130,10 +95,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const surface = origin?.dark ? dark.surface : light.surface;
   return (
     <PaletteContext.Provider value={palette}>
-      <ToggleContext.Provider value={{ target: origin?.dark ?? active, busy: !!origin, automatic: choice === undefined, setAutomatic, toggle }}>
+      <ToggleContext.Provider value={{ target: origin?.dark ?? active, busy: !!origin, toggle }}>
         <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: palette.surface }}>
           <StatusBar barStyle={active ? 'light-content' : 'dark-content'} />
-          {restored && children}
+          {children}
           {origin && <View style={StyleSheet.absoluteFill}>
             <Animated.View renderToHardwareTextureAndroid style={{
               position: 'absolute', width: 256, height: 256, borderRadius: 128, left: x - 128, top: y - 128,

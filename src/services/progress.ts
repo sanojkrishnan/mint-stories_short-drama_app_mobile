@@ -22,11 +22,22 @@ export function saveHistory(dramaId: string, lastEpisodeNumber: number, position
   pendingHistory = pendingHistory.then(writeCheckpoint);
 }
 
-// Submit the single measured sample without interrupting playback on failure.
-export async function reportView(playbackId: string, sample: ViewSample) {
+const reports = new Set<Promise<unknown>>();
+
+// Let the catalogue read the confirmed count after returning from playback.
+export function waitForViews() {
+  return Promise.allSettled([...reports]);
+}
+
+// Submit cumulative measurements without blocking the decoder.
+export async function reportView(playbackId: string, sample: ViewSample, ranges?: number[][]) {
+  const request = apiClient.post('/analytics/view', { playbackId, ...sample, ranges });
+  reports.add(request);
   try {
-    await apiClient.post('/analytics/view', { playbackId, ...sample });
+    await request;
   } catch {
     console.warn('Could not report playback.');
+  } finally {
+    reports.delete(request);
   }
 }

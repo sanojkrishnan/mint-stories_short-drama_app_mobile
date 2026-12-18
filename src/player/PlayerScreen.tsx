@@ -1,3 +1,6 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { VipBadge } from '../screens/VipPlans';
+import { PlayerVip } from './PlayerVip';
 import { useNextSeries } from './useNextSeries';
 import { UnlockEpisode } from './UnlockEpisode';
 import { useEffect, useRef, useState } from 'react';
@@ -25,6 +28,9 @@ export function PlayerScreen(props: PlayerProps) {
 // Keep navigation controls accessible over the full-screen video.
 function FocusedPlayer({ route, navigation }: PlayerProps) {
   usePreventScreenCapture(route.key);
+  const insets = useSafeAreaInsets();
+  const [vipOpen, setVipOpen] = useState(false);
+  const [vipExpiry, setVipExpiry] = useState('');
   const [commenting, setCommenting] = useState(false);
   const [qualityControl, setQualityControl] = useState<QualityControl>();
   const { coverUrl, synopsis } = route.params;
@@ -37,19 +43,25 @@ function FocusedPlayer({ route, navigation }: PlayerProps) {
       commenting={commenting} setCommenting={setCommenting} setQualityControl={setQualityControl}
       synopsis={synopsis} openEpisodes={openEpisodes}
       initialPosition={episode.episodeNumber === episodeNumber ? positionSeconds : 0}
-      next={next} suspended={suspended} />;
+      vipExpiry={vipExpiry} next={next} suspended={suspended || vipOpen} />;
   }
 
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" />
-      <EpisodePager coverUrl={coverUrl} title={route.params.seriesTitle} commenting={commenting} dramaId={dramaId} back={navigation.goBack} episodes={episodes} total={total} initialNumber={episodeNumber} renderPlayer={renderPlayer} />
+      <EpisodePager eligible={route.params.eligible} coverUrl={coverUrl} title={route.params.seriesTitle} commenting={commenting} dramaId={dramaId} back={navigation.goBack} episodes={episodes} total={total} initialNumber={episodeNumber} renderPlayer={renderPlayer} />
+      <Pressable accessibilityRole="button" accessibilityLabel="View VIP passes" onPress={() => setVipOpen(true)}
+        style={{ position: 'absolute', top: insets.top, right: insets.right + 78, height: 56, justifyContent: 'center' }}>
+        <VipBadge />
+      </Pressable>
+      {vipOpen && <PlayerVip close={() => setVipOpen(false)} activate={setVipExpiry} />}
       {qualityControl && <QualityButton control={qualityControl} />}
     </View>
   );
 }
 
 type EpisodeProps = {
+  vipExpiry: string;
   final: boolean;
   commenting: boolean;
   setCommenting: (open: boolean) => void;
@@ -64,7 +76,7 @@ type EpisodeProps = {
 };
 
 // Keep the playback ID and measured progress across retries.
-function EpisodePlayer({ final, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
+function EpisodePlayer({ vipExpiry, final, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
   synopsis, openEpisodes, setQualityControl }: EpisodeProps) {
   const [rendered, setRendered] = useState(false);
 
@@ -99,6 +111,7 @@ function EpisodePlayer({ final, commenting, setCommenting, episode, dramaId, ini
       } catch (error) {
         if (controller.signal.aborted) return;
         const code = axios.isAxiosError(error) && error.response?.data?.code;
+        if (code === 'PREVIOUS_EPISODE_REQUIRED') return setFailure(code);
         if (code === 'GUEST_LIMIT' || code === 'UNLOCK_REQUIRED') return setFailure(code);
         if (code === 'UNKNOWN_PLAYBACK') {
           playbackId.current = undefined;
@@ -113,6 +126,13 @@ function EpisodePlayer({ final, commenting, setCommenting, episode, dramaId, ini
     // Cancel pending URL requests on blur.
     return () => controller.abort();
   }, [episodeId, attempt]);
+
+  // Apply a confirmed VIP purchase immediately, preserving the active decoder.
+  useEffect(() => {
+    if (!vipExpiry || Date.parse(vipExpiry) <= Date.now()) return;
+    if (failure === 'UNLOCK_REQUIRED') retry();
+    setSource(previous => previous?.allowBanner ? { ...previous, allowBanner: false } : previous);
+  }, [vipExpiry]);
 
   // Replace the failed native player and request a newly signed playlist.
   function retry() {
@@ -143,6 +163,14 @@ function EpisodePlayer({ final, commenting, setCommenting, episode, dramaId, ini
   if (failure === 'GUEST_LIMIT' || failure === 'UNLOCK_REQUIRED') {
     return <View style={styles.overlay}><UnlockEpisode guest={failure === 'GUEST_LIMIT'} episodeId={episodeId} retry={retry} /></View>;
   }
+  if (failure === 'PREVIOUS_EPISODE_REQUIRED') {
+    return <View style={[styles.center, styles.overlay]}>
+      <Text style={styles.label}>Finish episode {episode.episodeNumber - 1} first.</Text>
+      <Pressable accessibilityRole="button" onPress={openEpisodes} style={styles.button}>
+        <Text style={styles.label}>Choose episode</Text>
+      </Pressable>
+    </View>;
+  }
   if (failure) {
     return (
       <View style={[styles.center, styles.overlay]}>
@@ -164,7 +192,7 @@ function EpisodePlayer({ final, commenting, setCommenting, episode, dramaId, ini
     {qualityMenu}
     {!!continuation.message && <Text pointerEvents="none" style={[styles.label, { position: 'absolute',
       top: '30%', left: 24, right: 64 }]}>{continuation.message}</Text>}
-    <EpisodeActions banner={banner} openEpisodes={openEpisodes} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
+    <EpisodeActions banner={banner} thumbnailUrl={episode.thumbnailUrl} openEpisodes={openEpisodes} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
       commenting={commenting} setCommenting={setCommenting} />
   </>;
 }

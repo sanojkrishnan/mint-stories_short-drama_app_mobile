@@ -1,14 +1,15 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEpisodeWindow } from './useEpisodeWindow';
 import { ActivityIndicator, Pressable, FlatList, StyleSheet, Text, View, type LayoutChangeEvent,
   type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import type { Episode } from '../services/drama';
+import { getEpisodeAccess, type Episode } from '../services/drama';
 import { colors } from '../theme/colors';
 import { PlayerHeader } from './PlayerHeader';
 import { EpisodePoster } from './EpisodePoster';
 import { EpisodePicker } from './EpisodePicker';
 
 type Props = {
+  eligible: number[];
   title?: string;
   coverUrl?: string;
   commenting: boolean;
@@ -21,7 +22,7 @@ type Props = {
 };
 
 // Give every episode number a page, including gaps in the ready catalogue.
-export function EpisodePager({ coverUrl, title, commenting, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
+export function EpisodePager({ eligible, coverUrl, title, commenting, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
   const target = useRef<number | null>(null);
   const list = useRef<FlatList<number>>(null);
   const [height, setHeight] = useState(0);
@@ -29,21 +30,44 @@ export function EpisodePager({ coverUrl, title, commenting, dramaId, episodes, t
   const [sliding, setSliding] = useState(false);
   const [picking, setPicking] = useState(false);
 
+  const [numbers, setNumbers] = useState(eligible);
+  const [pending, setPending] = useState<number>();
+  const request = useRef<AbortController | null>(null);
+
+  // Cancel outstanding reads when this series leaves the player.
+  useEffect(() => () => request.current?.abort(), []);
+
+  // Wait for the latest server confirmation before adding another page.
+  async function refreshAccess(advance = false) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const next = await getEpisodeAccess(dramaId, controller.signal);
+      if (controller.signal.aborted || !next.includes(current)) return;
+      setNumbers(next.filter(number => number <= count));
+      if (advance && next.includes(current + 1)) setPending(current + 1);
+    } catch {
+      // Keep only the last confirmed pages when offline.
+    }
+  }
+
   // Open the picker from the side controls.
   function openEpisodes() {
     setPicking(true);
+    void refreshAccess();
   }
 
   const { available, failed, loading, retry } = useEpisodeWindow(dramaId, current, episodes, total);
   const count = Math.max(total, initialNumber, episodes.at(-1)?.episodeNumber ?? 0);
-  const numbers = [...Array(count + 1).keys()].slice(1);
+  const currentIndex = numbers.indexOf(current);
 
   // Measure the actual viewport after system bars and navigation settle.
   function measure(event: LayoutChangeEvent) {
     const nextHeight = event.nativeEvent.layout.height;
     if (!commenting && nextHeight > 0 && nextHeight !== height) {
       setHeight(nextHeight);
-      if (height) list.current?.scrollToOffset({ offset: nextHeight * (current - 1), animated: false });
+      if (height) list.current?.scrollToOffset({ offset: nextHeight * currentIndex, animated: false });
     }
   }
 
@@ -57,15 +81,15 @@ export function EpisodePager({ coverUrl, title, commenting, dramaId, episodes, t
     if (commenting) return;
     target.current = null;
     setSliding(false);
-    const number = Math.round(event.nativeEvent.contentOffset.y / height) + 1;
-    setCurrent(Math.max(1, Math.min(count, number)));
+    const index = Math.round(event.nativeEvent.contentOffset.y / height);
+    setCurrent(numbers[index] ?? current);
   }
 
   // Some native programmatic scrolls finish without a momentum event.
   function observeSlide(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const destination = target.current;
     if (!destination) return;
-    const distance = event.nativeEvent.contentOffset.y - (destination - 1) * height;
+    const distance = event.nativeEvent.contentOffset.y - numbers.indexOf(destination) * height;
     if (Math.abs(distance) <= 1) {
       target.current = null;
       setSliding(false);
@@ -75,24 +99,38 @@ export function EpisodePager({ coverUrl, title, commenting, dramaId, episodes, t
 
   // Let a manual drag override automatic advancement.
   function beginDrag() {
+    request.current?.abort();
+    setPending(undefined);
     target.current = null;
     setSliding(false);
   }
 
   // Keep the outgoing decoder mounted until an adjacent slide reaches its destination.
   function selectEpisode(number: number) {
+    const index = numbers.indexOf(number);
+    if (index < 0) return;
+    request.current?.abort();
     setPicking(false);
     if (number === current) return;
-    const adjacent = Math.abs(number - current) === 1;
+    const adjacent = Math.abs(index - currentIndex) === 1;
     setSliding(adjacent);
     target.current = adjacent ? number : null;
     if (!adjacent) setCurrent(number);
-    list.current?.scrollToIndex({ index: number - 1, animated: adjacent });
+    list.current?.scrollToIndex({ index, animated: adjacent });
   }
+
+  // Wait until FlatList has received the newly eligible page before scrolling.
+  useEffect(() => {
+    if (pending === undefined) return;
+    setPending(undefined);
+    if (pending === current + 1 && !picking) selectEpisode(pending);
+  }, [pending, current, picking]);
 
   // Leave the final episode available for replay.
   function advance() {
-    if (current < count) selectEpisode(current + 1);
+    if (current >= count) return;
+    if (numbers.includes(current + 1)) selectEpisode(current + 1);
+    else void refreshAccess(true);
   }
 
   // Render only the active native decoder, with a placeholder on adjacent pages.
@@ -123,13 +161,13 @@ export function EpisodePager({ coverUrl, title, commenting, dramaId, episodes, t
   return (
     <View style={styles.container} onLayout={measure}>
       {height > 0 && (
-        <FlatList scrollEnabled={!commenting} ref={list} data={numbers} pagingEnabled initialScrollIndex={initialNumber - 1}
+        <FlatList scrollEnabled={!commenting} ref={list} data={numbers} pagingEnabled initialScrollIndex={eligible.indexOf(initialNumber)}
           initialNumToRender={3} windowSize={3} getItemLayout={layout} renderItem={renderPage}
           onScroll={observeSlide} scrollEventThrottle={16} onScrollBeginDrag={beginDrag}
           onMomentumScrollEnd={finishSwipe} showsVerticalScrollIndicator={false} bounces={false} />
       )}
       <PlayerHeader title={title} current={current} back={back} />
-      {picking && <EpisodePicker dramaId={dramaId} episodes={episodes} total={count} current={current}
+      {picking && <EpisodePicker eligible={numbers} dramaId={dramaId} episodes={episodes} total={count} current={current}
         setVisible={setPicking} selectEpisode={selectEpisode} />}
     </View>
   );

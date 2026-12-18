@@ -4,6 +4,7 @@ import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Playback } from '../services/playback';
 import { colors } from '../theme/colors';
+import { reportView, waitForViews } from '../services/progress';
 import { PauseBanner } from './PauseBanner';
 import { SeekBar } from './SeekBar';
 import { usePlaybackProgress, type Session } from './usePlaybackProgress';
@@ -40,13 +41,23 @@ export function VideoSurface({ setBanner, title, synopsis, onFirstFrame, source,
   const ended = useRef(false);
   const [space, setSpace] = useState(false);
 
-  // Preserve the actual end position before the next page replaces this one.
-  function finishEpisode() {
+  const mounted = useRef(true);
+  // Ignore late acknowledgements after a swipe or exit.
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  // Let the server record completion before requesting the next episode.
+  async function finishEpisode() {
     if (ended.current) return;
     ended.current = true;
     wantsPlayback.current = false;
+    const sample = session.progress.observe(duration, performance.now()) ?? session.progress.flushView();
+    if (sample && session.playbackId) void reportView(session.playbackId, sample, session.progress.coverage());
     if (duration > 0) session.progress.seek(duration);
-    next();
+    await waitForViews();
+    if (mounted.current) next();
   }
 
   useEventListener(player, 'playToEnd', finishEpisode);

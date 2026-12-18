@@ -34,7 +34,7 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
       return;
     }
     const sample = progress.observe(currentTime, performance.now());
-    if (sample && playbackId) void reportView(playbackId, sample);
+    if (sample && playbackId) void reportView(playbackId, sample, progress.coverage());
     const position = progress.checkpoint();
     if (position !== undefined) saveHistory(dramaId, episodeNumber, position);
   }
@@ -53,6 +53,8 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
     // Persist the latest change before leaving the foreground or this episode.
     function flush() {
       progress.interrupt();
+      const sample = progress.flushView();
+      if (sample && playbackId) void reportView(playbackId, sample, progress.coverage());
       const position = progress.checkpoint(true);
       if (position !== undefined) saveHistory(dramaId, episodeNumber, position);
     }
@@ -69,7 +71,7 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
       subscription.remove();
       flush();
     };
-  }, [progress, dramaId, episodeNumber]);
+  }, [progress, dramaId, episodeNumber, playbackId]);
 
   return foreground;
 }

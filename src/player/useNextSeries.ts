@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { PlayerProps } from '../navigation/HomeStack';
 import { apiClient, type ApiResponse } from '../services/apiClient';
-import { getEpisodePage } from '../services/drama';
+import { getEpisodeAccess, getEpisodePage } from '../services/drama';
 import type { Drama } from '../services/home';
 
 // Prepare catalogue data only. Authorization happens after the new player mounts.
@@ -10,11 +10,14 @@ async function prepareSeries(dramaId: string, signal: AbortSignal) {
   const result = await apiClient.get<ApiResponse<Drama | null>>('/dramas/' + dramaId + '/next', { signal });
   const drama = result.data.data;
   if (!drama) return null;
-  const page = await getEpisodePage(drama._id, 1, signal);
-  if (page.items[0]?.episodeNumber !== 1) return null;
+  const [page, eligible] = await Promise.all([
+    getEpisodePage(drama._id, 1, signal),
+    getEpisodeAccess(drama._id, signal),
+  ]);
+  if (page.items[0]?.episodeNumber !== 1 || !eligible.includes(1)) return null;
   return { dramaId: drama._id, episodes: page.items, total: page.lastNumber ?? page.total,
     seriesTitle: drama.title, coverUrl: drama.coverUrl, synopsis: drama.synopsis,
-    episodeNumber: 1, positionSeconds: 0, continued: true };
+    eligible, episodeNumber: 1, positionSeconds: 0, continued: true };
 }
 
 // Discard late continuations if the viewer replays, changes episode or leaves.
