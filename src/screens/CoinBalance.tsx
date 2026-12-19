@@ -9,7 +9,7 @@ import { usePalette } from '../theme/ThemeProvider';
 // Show the confirmed balance and link directly to coin tasks.
 export function CoinBalance({ balance }: { balance?: number | null }) {
   const focused = useIsFocused();
-  const navigation = useNavigation<NavigationProp<{ Rewards: undefined }>>();
+  const navigation = useNavigation<NavigationProp<{ Rewards: { showTasks: boolean } | undefined }>>();
   const [coins, setCoins] = useState<number>();
   const { text } = usePalette();
   // Refresh on return from the player or rewards.
@@ -22,7 +22,7 @@ export function CoinBalance({ balance }: { balance?: number | null }) {
     return () => controller.abort();
   }, [focused, balance]);
   const count = balance === undefined ? coins : balance ?? undefined;
-  return <Pressable onPress={() => navigation.navigate('Rewards')} accessibilityRole="button"
+  return <Pressable onPress={() => navigation.navigate('Rewards', balance === undefined ? undefined : { showTasks: true })} accessibilityRole="button"
     accessibilityLabel={count === undefined ? 'Rewards' : mintAmount(count) + '. Open rewards'}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 5, width: 82, height: 38, marginHorizontal: 6,
       borderRadius: 22, backgroundColor: colors.primary + '1C', paddingHorizontal: 9, paddingVertical: 7 }}>

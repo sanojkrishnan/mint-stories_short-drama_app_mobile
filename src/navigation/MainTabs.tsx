@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { View } from 'react-native';
+import { useVip } from '../services/VipMembership';
+import { VipCrown } from '../screens/VipPlans';
 import { MintCoin } from '../theme/MintCoin';
 import { RewardsScreen } from '../screens/RewardsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { usePalette } from '../theme/ThemeProvider';
 import { DiscoverStack, HomeStack, LibraryStack } from './HomeStack';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, type ParamListBase, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator, type BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme/colors';
@@ -22,18 +25,20 @@ const Tabs = createBottomTabNavigator<Record<TabName, undefined>>();
 
 
 /** Draw each tab with the selected theme color. */
-function tabOptions({ route }: TabRoute): BottomTabNavigationOptions {
+function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: boolean): BottomTabNavigationOptions {
+  const buttonSize = playing ? 31 : 46;
+  const iconSize = playing ? 29 : 42;
   return {
     headerShown: false,
     tabBarActiveTintColor: colors.primary,
     tabBarLabelStyle: { fontWeight: '600', fontSize: 12 },
-    tabBarStyle: { elevation: 0, shadowOpacity: 0, borderTopWidth: 1 },
+    tabBarStyle: { elevation: 0, shadowOpacity: 0, borderTopWidth: playing ? 0 : 1 },
     // Render a line icon for the current route.
     tabBarIcon: ({ color, size, focused }) => route.name === 'Rewards' ? (
-      <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center',
-        transform: [{ translateY: -8 }], backgroundColor: focused ? colors.primary : colors.background,
+      <View style={{ width: buttonSize, height: buttonSize, borderRadius: 23, alignItems: 'center', justifyContent: 'center',
+        transform: [{ translateY: playing ? 0 : -8 }], backgroundColor: focused ? colors.primary : colors.background,
         shadowColor: colors.ink, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.22, shadowRadius: 5, elevation: 5 }}>
-        <MintCoin size={focused ? 42 : 39} />
+        {vip !== undefined && (vip ? <VipCrown size={iconSize} /> : <MintCoin size={iconSize} />)}
       </View>
     ) : (
       <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -47,6 +52,14 @@ function tabOptions({ route }: TabRoute): BottomTabNavigationOptions {
 /** Mount the five primary destinations with Home selected first. */
 export function MainTabs() {
   const palette = usePalette();
+  const navigation = useNavigationContainerRef<ParamListBase>();
+  const [playing, setPlaying] = useState(false);
+
+  // Keep the center icon below the seek track while the player owns the top border.
+  function syncPlayer() {
+    setPlaying(navigation.getCurrentRoute()?.name === 'Player');
+  }
+  const { pass } = useVip();
   const theme = {
     ...DefaultTheme,
     dark: palette.dark,
@@ -56,11 +69,12 @@ export function MainTabs() {
     },
   };
   return (
-    <NavigationContainer theme={theme}>
-      <Tabs.Navigator screenOptions={tabOptions}>
+    <NavigationContainer ref={navigation} theme={theme} onReady={syncPlayer} onStateChange={syncPlayer}>
+      <Tabs.Navigator screenOptions={props => tabOptions(props, pass === undefined ? undefined : !!pass, playing)}>
         <Tabs.Screen name="Home" component={HomeStack} />
         <Tabs.Screen name="Discover" component={DiscoverStack} />
         <Tabs.Screen name="Rewards" component={RewardsScreen} options={{
+          title: pass === undefined ? '' : pass ? 'VIP Pass' : 'Rewards',
           tabBarLabelStyle: { fontSize: 12, fontWeight: '800', color: colors.primary },
         }} />
         <Tabs.Screen name="Library" component={LibraryStack} />

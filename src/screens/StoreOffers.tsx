@@ -1,3 +1,4 @@
+import { useVip } from '../services/VipMembership';
 import { VipPlans } from './VipPlans';
 import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
@@ -5,7 +6,7 @@ import { getWallet, type Product, type Wallet } from '../services/rewards';
 import { colors } from '../theme/colors';
 import { MintCoin, mintAmount } from '../theme/MintCoin';
 
-type Props = { vipOnly?: boolean; wallet: Wallet; text: string; busy: boolean; setBusy: (value: boolean) => void;
+type Props = { coinsOnly?: boolean; vipOnly?: boolean; wallet: Wallet; text: string; busy: boolean; setBusy: (value: boolean) => void;
   confirmed: (wallet: Wallet) => void };
 
 // Bind native checkout to the current account and wait for the server's grant.
@@ -40,7 +41,8 @@ async function purchase(wallet: Wallet, product: Product) {
 }
 
 // Share the same live catalogue between Rewards and the player.
-export function StoreOffers({ vipOnly, wallet, text, busy, setBusy, confirmed }: Props) {
+export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, confirmed }: Props) {
+  const { update } = useVip();
   const [message, setMessage] = useState('');
 
   // Disable wallet actions while the native purchase sheet is open.
@@ -49,7 +51,9 @@ export function StoreOffers({ vipOnly, wallet, text, busy, setBusy, confirmed }:
     setBusy(true);
     setMessage('Waiting for store confirmation...');
     try {
-      confirmed(await purchase(wallet, product));
+      const next = await purchase(wallet, product);
+      confirmed(next);
+      update(next);
       setMessage('Purchase confirmed.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Check your balance in Rewards.');
@@ -69,7 +73,7 @@ export function StoreOffers({ vipOnly, wallet, text, busy, setBusy, confirmed }:
   }
 
   return <View style={{ gap: 12 }}>
-    {!vipOnly && <View style={{ backgroundColor: colors.darkSurface, borderColor: colors.coinGold,
+    {!vipOnly && !wallet.vipUntil && <View style={{ backgroundColor: colors.darkSurface, borderColor: colors.coinGold,
       borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <MintCoin size={30} />
@@ -77,7 +81,7 @@ export function StoreOffers({ vipOnly, wallet, text, busy, setBusy, confirmed }:
       </View>
       {wallet.products.filter(item => item.coins).map(offer)}
     </View>}
-    <VipPlans products={wallet.products} vipUntil={wallet.vipUntil} busy={busy} select={buy} />
+    {!coinsOnly && <VipPlans products={wallet.products} vipStartedAt={wallet.vipStartedAt} vipUntil={wallet.vipUntil} busy={busy} select={buy} />}
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
   </View>;
 }

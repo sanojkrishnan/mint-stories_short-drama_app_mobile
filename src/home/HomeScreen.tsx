@@ -101,13 +101,13 @@ export function HomeScreen({ navigation }: HomeProps) {
           colors={[colors.primary]} tintColor={colors.primary} progressBackgroundColor={palette.surface} />}>
         {!data && loading && <HomeSkeleton />}
         {failed && <HomeNotice message="Couldn’t load stories. Check your connection." retry={reload} />}
-        {!!data?.banners.length && <StoryStrip stories={data.banners} open={openDrama} />}
+        {!!data?.banners.length && <StoryStrip key={'featured-' + revision} rowId="featured" stories={data.banners} open={openDrama} />}
         {hasCatalogue && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {data.channels.map(renderChip)}
           </ScrollView>
         )}
-        {data && (data.history.length > 0 || data.moreHistory) && <StoryStrip key={revision} rowId="history"
+        {data && (data.history.length > 0 || data.moreHistory) && <StoryStrip key={'history-' + revision} rowId="history"
           more={data.moreHistory} stories={data.history} title="Continue watching" open={openDrama} />}
         {data?.historyFailed && !failed && !loading && (
           <HomeNotice message="Some watch history couldn’t load." retry={reload} />

@@ -1,6 +1,6 @@
 // Keep native identifiers in the build environment and private credentials off the device.
 module.exports = function configure({ config }) {
-  const plugins = [...config.plugins, 'expo-notifications'];
+  const plugins = [...config.plugins, 'expo-notifications', ['expo-video', { supportsPictureInPicture: true }]];
   const androidAppId = process.env.ADMOB_ANDROID_APP_ID?.trim();
   const iosAppId = process.env.ADMOB_IOS_APP_ID?.trim();
   if (androidAppId || iosAppId) plugins.push(['react-native-google-mobile-ads', { androidAppId, iosAppId }]);

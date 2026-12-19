@@ -15,6 +15,6 @@ export async function getHomeRow(id: string, page: number, signal: AbortSignal) 
   }
   const result = id === 'history'
     ? await getLibraryPage('history', page, signal)
-    : await getPage<Story>('/dramas', page, signal, id === 'new' ? {} : { category: id });
+    : await getPage<Story>('/dramas', page, signal, id === 'new' || id === 'featured' ? { section: id } : { category: id });
   return { items: result.items, hasMore: page < result.pages };
 }

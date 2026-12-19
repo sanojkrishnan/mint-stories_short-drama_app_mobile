@@ -1,4 +1,4 @@
-export type ViewSample = { activeSeconds: number; uniqueSeconds: number };
+export type ViewSample = { mediaSeconds?: number; activeSeconds: number; uniqueSeconds: number };
 type Interval = { start: number; end: number };
 
 // Combine overlapping media intervals so a rewind adds watch time but not extra coverage.
@@ -20,6 +20,8 @@ export class WatchProgress {
   private previous?: { position: number; time: number };
   private intervals: Interval[] = [];
   private activeSeconds = 0;
+  private mediaSeconds = 0;
+  private variableSpeed = false;
   private nextReport = 5;
   private lastReport = 0;
   private nextSave = 10;
@@ -42,8 +44,8 @@ export class WatchProgress {
     this.dirty = true;
   }
 
-  // Accept only forward motion consistent with elapsed foreground time at normal speed.
-  observe(position: number, time: number): ViewSample | undefined {
+  // Accept only forward motion consistent with elapsed foreground time at the selected speed.
+  observe(position: number, time: number, speed = 1): ViewSample | undefined {
     if (!Number.isFinite(position) || position < 0) return;
     const previous = this.previous;
     this.previous = { position, time };
@@ -51,9 +53,12 @@ export class WatchProgress {
     if (!previous) return;
     const delta = position - previous.position;
     const elapsed = (time - previous.time) / 1000;
-    if (delta <= 0 || elapsed <= 0 || delta > elapsed + 0.15 || elapsed > 1.5) return;
+    if (!Number.isFinite(speed) || speed < 0.5 || speed > 2) return;
+    if (delta <= 0 || elapsed <= 0 || delta > elapsed * speed + 0.15 || elapsed > 1.5) return;
     this.dirty = true;
-    this.activeSeconds += delta;
+    this.variableSpeed ||= speed !== 1;
+    this.mediaSeconds += delta;
+    this.activeSeconds += delta / speed;
     const last = this.intervals[this.intervals.length - 1];
     if (last?.end === previous.position) last.end = position;
     else this.intervals.push({ start: previous.position, end: position });
@@ -72,8 +77,9 @@ export class WatchProgress {
   flushView(): ViewSample | undefined {
     if (this.activeSeconds <= this.lastReport) return;
     this.lastReport = this.activeSeconds;
-    const uniqueSeconds = Math.min(this.activeSeconds, uniqueDuration([...this.intervals]));
-    return { activeSeconds: this.activeSeconds, uniqueSeconds };
+    const uniqueSeconds = Math.min(this.mediaSeconds, uniqueDuration([...this.intervals]));
+    return { activeSeconds: this.activeSeconds, uniqueSeconds,
+      ...(this.variableSpeed ? { mediaSeconds: this.mediaSeconds } : {}) };
   }
 
   // Schedule a checkpoint every ten watched seconds and flush changes on exit.

@@ -1,5 +1,6 @@
 ﻿import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useVip } from '../services/VipMembership';
 import { colors } from '../theme/colors';
 
 type Props = {
@@ -11,9 +12,10 @@ type Props = {
 // Keep the episode number and back control above the video.
 export function PlayerHeader({ title, current, back }: Props) {
   const insets = useSafeAreaInsets();
+  const { pass } = useVip();
 
   return (
-    <View pointerEvents="box-none" style={[styles.header, { top: insets.top + 4, right: insets.right + 158 }]}>
+    <View pointerEvents="box-none" style={[styles.header, { top: insets.top + 4, right: insets.right + (pass ? 78 : 158) }]}>
       <Pressable accessibilityLabel="Back" accessibilityRole="button" onPress={back} style={styles.button}>
         <Text style={[styles.label, styles.chevron]}>{'\u2039'}</Text>
       </Pressable>

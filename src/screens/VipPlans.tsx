@@ -4,6 +4,17 @@ import Svg, { Path } from 'react-native-svg';
 import type { Product } from '../services/rewards';
 import { colors } from '../theme/colors';
 
+// Reuse the pass emblem for the profile avatar and center tab.
+export function VipCrown({ size = 26 }: { size?: number }) {
+  return <View accessibilityLabel="VIP" style={{ width: size, height: size, borderRadius: size / 2,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.coinGold,
+    borderColor: colors.coinHighlight, borderWidth: 1.5 }}>
+    <Svg width={size * 0.7} height={size * 0.7} viewBox="0 0 24 24">
+      <Path fill={colors.ink} d="M2 6l5.5 4L12 3l4.5 7L22 6l-2 11H4zM4 19h16v2H4z" />
+    </Svg>
+  </View>;
+}
+
 // Keep the crown legible against both bright video frames and dark artwork.
 export function VipBadge({ active = false }: { active?: boolean }) {
   return <View style={styles.badge}>
@@ -14,8 +25,8 @@ export function VipBadge({ active = false }: { active?: boolean }) {
   </View>;
 }
 
-type Props = { products: Product[]; vipUntil?: string | null; busy?: boolean;
-  guest?: boolean; select: (product: Product) => void };
+type Props = { products: Product[]; vipStartedAt?: string | null; vipUntil?: string | null; busy?: boolean;
+  guest?: boolean; select?: (product: Product) => void };
 
 // Count down to the registration deadline even after returning from the background.
 function remainingTime(milliseconds: number) {
@@ -26,8 +37,17 @@ function remainingTime(milliseconds: number) {
   return (days ? days + 'd ' : '') + clock;
 }
 
+const benefits = [
+  ['All series', 'M3 5h18v14H3z M10 9l5 3-5 3z'],
+  ['No ads', 'M4 4l16 16 M8 5h13v14h-1 M16 19H3V5h1'],
+  ['All episodes', 'M5 11V8a7 7 0 0 1 14 0 M4 11h16v10H4z M12 15v2'],
+  ['Picture in picture', 'M2 4h20v16H2z M11 11h8v6h-8z'],
+  ['No extra fees', 'M3 5h18v16H3z M7 3v4 M17 3v4 M8 14l3 3 5-6'],
+  ['No auto-renewal', 'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20 M12 6v6l4 2'],
+];
+
 // Render the same signed-in offers and expiry across the player and Rewards.
-export function VipPlans({ products, vipUntil, busy, guest, select }: Props) {
+export function VipPlans({ products, vipStartedAt, vipUntil, busy, guest, select }: Props) {
   const [now, setNow] = useState(Date.now);
   const offer = products.find(product => product.offer)?.offer;
   const remaining = offer ? Date.parse(offer.expiresAt) - now : 0;
@@ -42,14 +62,28 @@ export function VipPlans({ products, vipUntil, busy, guest, select }: Props) {
   return <View style={styles.card}>
     <View style={styles.row}>
       <VipBadge active={!!vipUntil} />
-      <Text style={styles.heading}>All series</Text>
+      <Text style={styles.heading}>Pass benefits</Text>
     </View>
-    <Text style={styles.description}>Watch in order without ads or Mint Coins. No automatic renewal.</Text>
-    {vipUntil ? <Text style={styles.heading}>Active until {new Date(vipUntil).toLocaleString()}</Text> :
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 }}>
+      {benefits.map(([title, path]) => <View key={title}
+        style={{ width: '50%', flexDirection: 'row', gap: 6, paddingRight: 4, alignItems: 'center' }}>
+        <Svg width={20} height={20} viewBox="0 0 24 24">
+          <Path d={path} stroke={colors.coinGold} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" fill="none" />
+        </Svg>
+        <Text style={[styles.description, { flex: 1, fontSize: 13, fontWeight: '700' }]}>{title}</Text>
+      </View>)}
+    </View>
+    <Text style={styles.description}>Watch episodes in order. Picture in picture requires a supported device.</Text>
+    {vipUntil ? <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.coinGold + '50', paddingTop: 14 }}>
+      <Text style={styles.description}>Activated</Text>
+      <Text style={styles.heading}>{vipStartedAt ? new Date(vipStartedAt).toLocaleString() : 'Date unavailable'}</Text>
+      <Text style={[styles.description, { marginTop: 8 }]}>Expires</Text>
+      <Text style={styles.heading}>{new Date(vipUntil).toLocaleString()}</Text>
+    </View> :
       products.filter(product => product.days).map(product => {
         const discount = active && product.offer;
         const item = discount || product;
-        return <Pressable key={item.id} accessibilityRole="button" disabled={busy} onPress={() => select(item)}
+        return <Pressable key={item.id} accessibilityRole="button" disabled={busy} onPress={() => select?.(item)}
           style={({ pressed }) => [styles.row, styles.plan, { opacity: pressed || busy ? 0.65 : 1 }]}>
           <View style={{ flex: 1 }}>
             {!!discount && <Text style={styles.offer}>NEW MEMBER OFFER</Text>}

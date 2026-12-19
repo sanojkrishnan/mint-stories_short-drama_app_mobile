@@ -1,6 +1,9 @@
+import { useVip, type Membership } from '../services/VipMembership';
+import { VipCrown } from './VipPlans';
 import { FieldNotice } from './ProfileFields';
 import { ProfileAction } from './ProfileAction';
 import { ProfileShortcuts } from './ProfileShortcuts';
+import { DeleteAccount } from './DeleteAccount';
 import { ProfileSupport } from './ProfileSupport';
 import { useEffect, useState } from 'react';
 import { CountrySelector, defaultCountry } from './CountrySelector';
@@ -17,11 +20,12 @@ import { ScreenHeader } from './ScreenHeader';
 import { usePalette } from '../theme/ThemeProvider';
 import { colors } from '../theme/colors';
 
-type Profile = { hasPassword?: boolean; googleWebClientId?: string | null; type: 'guest' | 'registered'; email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string };
+type Profile = Membership & { hasPassword?: boolean; googleWebClientId?: string | null; type: 'guest' | 'registered'; email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string };
 
 // Verify guest contact details and display the signed-in profile.
 export function ProfileScreen() {
   const focused = useIsFocused();
+  const { pass, update } = useVip();
   const { text, surface } = usePalette();
   const [profile, setProfile] = useState<Profile>();
   const [recovering, setRecovering] = useState(false);
@@ -39,6 +43,7 @@ export function ProfileScreen() {
   // Keep the account and earnings up to date after playback.
   async function refresh() {
     const current = (await apiClient.get<ApiResponse<Profile>>('/me')).data.data;
+    update(current);
     setProfile(current);
   }
 
@@ -120,14 +125,17 @@ export function ProfileScreen() {
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 16, gap: 16 }}>
       {profile?.type === 'registered' && <View style={{ backgroundColor: colors.primary + '14', padding: 24,
         borderRadius: 24, gap: 8, alignItems: 'center' }}>
+        <View>
         <Text style={{ color: colors.background, backgroundColor: colors.primary, fontSize: 30,
           width: 70, lineHeight: 70, textAlign: 'center', borderRadius: 35, fontWeight: '800' }}>
           {(profile.displayName || profile.email || 'M').charAt(0).toUpperCase()}
         </Text>
+        {pass && <View style={{ position: 'absolute', top: -3, right: -4 }}><VipCrown /></View>}
+        </View>
         <Text style={{ color: text, fontSize: 22, fontWeight: '800' }}>{profile.displayName || 'Member'}</Text>
         <Text style={{ color: text }}>{profile.email || profile.phone}</Text>
       </View>}
-      {profile && !challenge && !recovering && <ProfileShortcuts />}
+      {pass === null && profile && !challenge && !recovering && <ProfileShortcuts />}
       {profile?.type === 'registered' && <PasswordPanel account={profile} onSuccess={refresh} />}
       {profile?.type === 'guest' && <>
         {!challenge && !recovering && <View style={{ gap: 8, backgroundColor: colors.primary + '16', borderRadius: 22, padding: 20 }}>
@@ -136,9 +144,9 @@ export function ProfileScreen() {
             {passwordMode ? 'Sign in to Mint Stories' : 'Create an account'}
           </Text>
           <Text style={{ color: text, lineHeight: 21 }}>Like, comment and save your favorites.</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <MintCoin /><Text style={[label, { flexShrink: 1 }]}>100 Mint Coins for new members</Text>
-          </View>
+          {profile.remainingPreviews > 0 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <MintCoin /><Text style={[label, { flexShrink: 1 }]}>100 Mint Coins for eligible new members</Text>
+          </View>}
         </View>}
         {challenge ? <PasswordPanel challenge={challenge} onSuccess={finishSignIn}
           onDuplicate={notice => { setChallenge(undefined); setPasswordMode(true); setMessage(notice); }}
@@ -183,6 +191,7 @@ export function ProfileScreen() {
         <Text style={label}>{busy ? 'Loading profile...' : message + ' Tap to retry.'}</Text>
       </Pressable>}
       <ProfileSupport />
+      {focused && profile?.type === 'registered' && <DeleteAccount />}
     </ScrollView>
     </SafeAreaView>
   </KeyboardAvoidingView>;

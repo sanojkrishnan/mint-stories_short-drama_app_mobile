@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEpisodeWindow } from './useEpisodeWindow';
-import { ActivityIndicator, Pressable, FlatList, StyleSheet, Text, View, type LayoutChangeEvent,
+import { LoadingIndicator } from './EpisodeTransition';
+import { Pressable, FlatList, StyleSheet, Text, View, type LayoutChangeEvent,
   type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { getEpisodeAccess, type Episode } from '../services/drama';
 import { colors } from '../theme/colors';
+import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { PlayerHeader } from './PlayerHeader';
 import { EpisodePoster } from './EpisodePoster';
 import { EpisodePicker } from './EpisodePicker';
@@ -23,6 +25,7 @@ type Props = {
 
 // Give every episode number a page, including gaps in the ready catalogue.
 export function EpisodePager({ eligible, coverUrl, title, commenting, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
+  const { timer } = usePlayerControls();
   const target = useRef<number | null>(null);
   const list = useRef<FlatList<number>>(null);
   const [height, setHeight] = useState(0);
@@ -44,11 +47,13 @@ export function EpisodePager({ eligible, coverUrl, title, commenting, dramaId, e
     request.current = controller;
     try {
       const next = await getEpisodeAccess(dramaId, controller.signal);
-      if (controller.signal.aborted || !next.includes(current)) return;
+      if (controller.signal.aborted) return;
+      if (advance && (!next.includes(current) || !next.includes(current + 1))) timer.stop();
+      if (!next.includes(current)) return;
       setNumbers(next.filter(number => number <= count));
       if (advance && next.includes(current + 1)) setPending(current + 1);
     } catch {
-      // Keep only the last confirmed pages when offline.
+      if (!controller.signal.aborted) timer.stop();
     }
   }
 
@@ -61,6 +66,12 @@ export function EpisodePager({ eligible, coverUrl, title, commenting, dramaId, e
   const { available, failed, loading, retry } = useEpisodeWindow(dramaId, current, episodes, total);
   const count = Math.max(total, initialNumber, episodes.at(-1)?.episodeNumber ?? 0);
   const currentIndex = numbers.indexOf(current);
+  const missing = !available.has(current) && (!loading || failed);
+
+  // Never leave navigation hidden when fetching the next page fails.
+  useEffect(() => {
+    if (missing) timer.stop();
+  }, [missing, timer]);
 
   // Measure the actual viewport after system bars and navigation settle.
   function measure(event: LayoutChangeEvent) {
@@ -99,6 +110,7 @@ export function EpisodePager({ eligible, coverUrl, title, commenting, dramaId, e
 
   // Let a manual drag override automatic advancement.
   function beginDrag() {
+    timer.reveal();
     request.current?.abort();
     setPending(undefined);
     target.current = null;
@@ -141,7 +153,7 @@ export function EpisodePager({ eligible, coverUrl, title, commenting, dramaId, e
     if (!episode && current === item && loading) {
       content = failed ? <Pressable onPress={retry} accessibilityRole="button">
         <Text style={styles.label}>Could not load episode. Retry</Text>
-      </Pressable> : <ActivityIndicator color={colors.background} />;
+      </Pressable> : <LoadingIndicator />;
     } else if (!episode && current === item) {
       content = <Pressable onPress={openEpisodes} accessibilityRole="button">
         <Text style={styles.label}>
@@ -166,7 +178,7 @@ export function EpisodePager({ eligible, coverUrl, title, commenting, dramaId, e
           onScroll={observeSlide} scrollEventThrottle={16} onScrollBeginDrag={beginDrag}
           onMomentumScrollEnd={finishSwipe} showsVerticalScrollIndicator={false} bounces={false} />
       )}
-      <PlayerHeader title={title} current={current} back={back} />
+      <ControlLayer><PlayerHeader title={title} current={current} back={back} /></ControlLayer>
       {picking && <EpisodePicker eligible={numbers} dramaId={dramaId} episodes={episodes} total={count} current={current}
         setVisible={setPicking} selectEpisode={selectEpisode} />}
     </View>

@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
-import { clearTokens, readTokens, saveTokens, type Tokens } from './tokenStorage';
+import { clearAccountStorage } from './accountStorage';
+import { installationId, clearTokens, readTokens, saveTokens, type Tokens } from './tokenStorage';
 
 // Follow the local Metro host on Wi-Fi changes while keeping the API port.
 function developmentAddress(configured?: string) {
@@ -40,7 +41,7 @@ export async function requestSession(refreshToken?: string) {
   if (!baseURL) throw new Error('Set EXPO_PUBLIC_API_BASE_URL in mobile/.env.');
   const path = refreshToken ? '/auth/refresh' : '/auth/guest';
   const response = await authentication.post<ApiResponse<TokenResponse>>(
-    path, refreshToken ? { refreshToken } : {},
+    path, refreshToken ? { refreshToken } : { installationId: await installationId() },
   );
   return storeSession(response.data.data);
 }
@@ -64,6 +65,15 @@ export async function signOut() {
     await clearTokens();
     sessionExpired?.();
   }
+}
+
+// Clear the session only after the server accepts the confirmed deletion.
+export async function deleteAccount(currentPassword: string) {
+  await pendingRefresh?.catch(() => undefined);
+  await apiClient.delete('/me', { data: { currentPassword, confirm: true, installationId: await installationId() } });
+  await pendingRefresh?.catch(() => undefined);
+  await clearAccountStorage();
+  sessionExpired?.();
 }
 
 // Preserve the guest session when verifying a signup or Google challenge.

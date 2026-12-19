@@ -1,4 +1,15 @@
+import { uuid } from 'expo';
 import * as SecureStore from 'expo-secure-store';
+
+// Keep this random offer marker independent of sign-in credentials and hardware identifiers.
+export async function installationId() {
+  const key = 'mint-stories.offer-installation';
+  const saved = await SecureStore.getItemAsync(key);
+  if (saved) return saved;
+  const value = uuid.v4();
+  await SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+  return value;
+}
 
 const sessionKey = 'mint-stories.session';
 

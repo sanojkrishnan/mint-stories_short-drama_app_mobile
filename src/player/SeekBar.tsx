@@ -34,8 +34,9 @@ export function SeekBar({ position, duration, onSeek }: Props) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  target: { flex: 1, height: 48, justifyContent: 'center' },
+  target: { flex: 1, height: 44, justifyContent: 'flex-end' },
   track: { height: 3 },
-  remaining: { ...StyleSheet.absoluteFill, opacity: 0.35, borderRadius: 2, backgroundColor: colors.background },
-  fill: { height: 3, borderRadius: 2, backgroundColor: colors.background },
+  remaining: { ...StyleSheet.absoluteFill, opacity: 0.32, backgroundColor: colors.background },
+  fill: { height: 3, borderTopRightRadius: 3, backgroundColor: colors.primary,
+    shadowColor: colors.primary, shadowRadius: 4, shadowOpacity: 0.8 },
 });

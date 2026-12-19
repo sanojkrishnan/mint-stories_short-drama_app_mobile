@@ -8,7 +8,7 @@ import { VipBadge } from './VipPlans';
 
 // Keep the existing VIP selector and Rewards tab accessible from either account state.
 export function ProfileShortcuts() {
-  const navigation = useNavigation<NavigationProp<{ Rewards: undefined }>>();
+  const navigation = useNavigation<NavigationProp<{ Rewards: { showTasks: boolean } }>>();
   const [visible, setVisible] = useState(false);
 
   // Preserve any partially entered sign-in details under the pass selector.
@@ -22,7 +22,7 @@ export function ProfileShortcuts() {
       style={({ pressed }) => [styles.button, styles.vip, pressed && styles.pressed]}>
       <VipBadge />
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel="Rewards" onPress={() => navigation.navigate('Rewards')}
+    <Pressable accessibilityRole="button" accessibilityLabel="Rewards" onPress={() => navigation.navigate('Rewards', { showTasks: true })}
       style={({ pressed }) => [styles.button, styles.rewards, pressed && styles.pressed]}>
       <MintCoin size={26} />
       <Text style={styles.label}>Rewards</Text>

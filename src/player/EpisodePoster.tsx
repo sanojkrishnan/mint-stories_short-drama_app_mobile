@@ -19,8 +19,8 @@ export function EpisodePoster({ thumbnail, cover }: Props) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {!loaded && fallback && fallback !== image &&
-        <Image fadeDuration={0} source={{ uri: fallback }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
-      {image && <Image fadeDuration={0} source={{ uri: image }} resizeMode="cover" onLoad={showThumbnail} style={StyleSheet.absoluteFill} />}
+        <Image fadeDuration={0} source={{ uri: fallback }} resizeMode="contain" style={StyleSheet.absoluteFill} />}
+      {image && <Image fadeDuration={0} source={{ uri: image }} resizeMode="contain" onLoad={showThumbnail} style={StyleSheet.absoluteFill} />}
     </View>
   );
 }

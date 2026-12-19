@@ -35,4 +35,5 @@ export function saveRecentSearches(terms: string[]) {
   }
 
   pendingWrite = pendingWrite.then(writeTerms);
+  return pendingWrite;
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ThemeProvider } from './src/theme/ThemeProvider';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { VipMembership } from './src/services/VipMembership';
 import { MainTabs } from './src/navigation/MainTabs';
 import { CompanyIntro } from './src/screens/CompanyIntro';
 import { SplashScreen } from './src/screens/SplashScreen';
@@ -56,7 +57,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        {intro === 'done' && phase === 'ready' ? <MainTabs />
+        {intro === 'done' && phase === 'ready' ? <VipMembership><MainTabs /></VipMembership>
           : <SplashScreen retry={phase === 'failed' ? restart : undefined} />}
         {intro === 'company' && <CompanyIntro onFinish={finishCompanyIntro} />}
       </ThemeProvider>

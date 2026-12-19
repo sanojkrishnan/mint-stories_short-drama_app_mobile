@@ -13,7 +13,7 @@ export type Session = {
 };
 
 // Bridge native events to a session that survives signed URL replacement.
-export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStatus, session: Session) {
+export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStatus, session: Session, pictureActive: boolean) {
   const { dramaId, episodeNumber, progress, playbackId } = session;
   const restored = useRef(false);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
@@ -29,11 +29,11 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
 
   // Collect foreground playback deltas directly from the decoder clock.
   function observe({ currentTime }: TimeUpdateEventPayload) {
-    if (!restored.current || !player.playing || player.status !== 'readyToPlay' || AppState.currentState !== 'active') {
+    if (!restored.current || !player.playing || player.status !== 'readyToPlay' || (!pictureActive && AppState.currentState !== 'active')) {
       progress.interrupt();
       return;
     }
-    const sample = progress.observe(currentTime, performance.now());
+    const sample = progress.observe(currentTime, performance.now(), player.playbackRate);
     if (sample && playbackId) void reportView(playbackId, sample, progress.coverage());
     const position = progress.checkpoint();
     if (position !== undefined) saveHistory(dramaId, episodeNumber, position);
@@ -73,5 +73,5 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
     };
   }, [progress, dramaId, episodeNumber, playbackId]);
 
-  return foreground;
+  return foreground || pictureActive;
 }

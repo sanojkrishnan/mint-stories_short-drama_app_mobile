@@ -54,11 +54,11 @@ export function StoryStrip({ stories, title, open, rowId, more }: Props) {
           snapToInterval={title ? undefined : interval} decelerationRate={title ? 'normal' : 'fast'}
           onMomentumScrollEnd={title ? undefined : updatePage} />
       ) : <Text style={styles.empty}>No titles here yet.</Text>}
-      {!title && stories.length > 1 && (
+      {!title && items.length > 1 && (
         <View style={styles.track}>
           <View style={[styles.progress, {
-            width: (100 / stories.length) + '%' as `${number}%`,
-            left: (100 * Math.min(page, stories.length - 1) / stories.length) + '%' as `${number}%`,
+            width: (100 / items.length) + '%' as `${number}%`,
+            left: (100 * Math.min(page, items.length - 1) / items.length) + '%' as `${number}%`,
           }]} />
         </View>
       )}

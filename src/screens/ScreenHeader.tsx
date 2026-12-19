@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { usePalette } from '../theme/ThemeProvider';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { useVip } from '../services/VipMembership';
 import { CoinBalance } from './CoinBalance';
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
 
 // Anchor the persistent controls to the same safe-area offsets on every page.
 export function ScreenHeader({ title, balance, children, back }: Props) {
+  const { pass } = useVip();
   const { top, left, right } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { surface, text } = usePalette();
@@ -30,7 +32,7 @@ export function ScreenHeader({ title, balance, children, back }: Props) {
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit
         style={[styles.title, { color: text, fontSize }]}>{title}</Text>
       {children && <View style={styles.action}>{children}</View>}
-      <CoinBalance balance={balance} />
+      {pass === null && <CoinBalance balance={balance} />}
       <ThemeToggle />
     </View>
   </View>;

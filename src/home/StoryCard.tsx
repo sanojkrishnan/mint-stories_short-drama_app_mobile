@@ -84,8 +84,8 @@ function StoryArtwork({ story, index, open, bannerWidth, fillWidth, uri }: Props
 
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
-  art: { height: 190, borderRadius: 18, padding: 14, overflow: 'hidden', justifyContent: 'space-between' },
-  banner: { height: 216, padding: 22, borderRadius: 24 },
+  art: { aspectRatio: 9 / 16, borderRadius: 18, padding: 14, overflow: 'hidden', justifyContent: 'space-between' },
+  banner: { aspectRatio: undefined, height: 216, padding: 22, borderRadius: 24 },
   orbit: {
     position: 'absolute', right: -60, top: -60, width: 200, height: 200, borderRadius: 100,
     borderWidth: 22, borderColor: colors.background, opacity: 0.14,

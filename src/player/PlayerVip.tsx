@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useVip } from '../services/VipMembership';
+import { MintCoinLoader } from '../screens/MintCoinLoader';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { getVipOffers } from '../services/rewards';
 import { StoreOffers } from '../screens/StoreOffers';
@@ -11,6 +13,7 @@ type Props = { close: () => void; activate?: (expiry: string) => void; onProfile
 // Read the latest entitlement every time the player opens the pass selector.
 export function PlayerVip({ close, activate, onProfile }: Props) {
   const navigation = useNavigation();
+  const { update } = useVip();
   const [offers, setOffers] = useState<Awaited<ReturnType<typeof getVipOffers>>>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -21,7 +24,12 @@ export function PlayerVip({ close, activate, onProfile }: Props) {
     let current = true;
     setFailed(false);
     getVipOffers().then(result => {
-      if (current) setOffers(result);
+      if (!current) return;
+      if ('userId' in result && result.vipUntil) {
+        update(result);
+        activate?.(result.vipUntil);
+        close();
+      } else setOffers(result);
     }).catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [attempt]);
@@ -52,13 +60,17 @@ export function PlayerVip({ close, activate, onProfile }: Props) {
           ? <StoreOffers vipOnly wallet={offers} busy={busy} setBusy={setBusy} text={colors.coinHighlight}
               confirmed={wallet => {
                 setOffers(wallet);
-                if (wallet.vipUntil) activate?.(wallet.vipUntil);
+                if (wallet.vipUntil) {
+                  activate?.(wallet.vipUntil);
+                  close();
+                }
               }} />
           : <VipPlans products={offers.products} guest select={signIn} />
           : failed ? <Pressable accessibilityRole="button" onPress={() => setAttempt(attempt + 1)}>
             <Text style={{ color: colors.coinGold, padding: 16 }}>Could not load VIP plans. Tap to retry.</Text>
-          </Pressable> : <ActivityIndicator color={colors.coinGold} />}
+          </Pressable> : <MintCoinLoader />}
       </ScrollView>
+      {busy && <MintCoinLoader overlay />}
     </View>
   </Modal>;
 }

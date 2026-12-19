@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePlayerControls } from './PlayerControls';
 import { useNavigation } from '@react-navigation/native';
 import type { PlayerProps } from '../navigation/HomeStack';
 import { apiClient, type ApiResponse } from '../services/apiClient';
@@ -22,6 +23,7 @@ async function prepareSeries(dramaId: string, signal: AbortSignal) {
 
 // Discard late continuations if the viewer replays, changes episode or leaves.
 export function useNextSeries(dramaId: string, final: boolean) {
+  const { timer } = usePlayerControls();
   const navigation = useNavigation<PlayerProps['navigation']>();
   const [message, setMessage] = useState('');
   const active = useRef(0);
@@ -45,7 +47,10 @@ export function useNextSeries(dramaId: string, final: boolean) {
     const next = await prepared.current;
     if (attempt !== active.current || !navigation.isFocused()) return;
     if (next) navigation.replace('Player', next);
-    else setMessage('Series complete. Tap play to watch again.');
+    else {
+      timer.stop();
+      setMessage('Series complete. Tap play to watch again.');
+    }
   }
 
   // An explicit replay always takes precedence over automatic navigation.

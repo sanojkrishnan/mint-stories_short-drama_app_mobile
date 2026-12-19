@@ -7,6 +7,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { setFavorite } from '../services/drama';
 import { getSocialState, recordEpisodeShare, setEpisodeLike, type SocialState } from '../services/social';
 import { colors } from '../theme/colors';
+import { LikeHeart } from './LikeHeart';
 import { CommentsSheet } from './CommentsSheet';
 
 const paths = {
@@ -99,10 +100,17 @@ export function EpisodeActions({ banner, thumbnailUrl, openEpisodes, episodeId, 
     function press() {
       void performAction(action);
     }
+    const icon = action === 'like' ? (
+      <LikeHeart selected={!!selected}>
+        <Svg width={29} height={29} viewBox="0 0 24 24">
+          <Path d={paths.like} stroke={colors.background} fill={selected ? colors.primary : colors.background} />
+        </Svg>
+      </LikeHeart>
+    ) : null;
     return (
       <Pressable onPress={press} disabled={busy} accessibilityRole="button" accessibilityLabel={label}
         accessibilityState={{ selected, disabled: busy }} style={styles.button}>
-        <Svg width={29} height={29} viewBox="0 0 24 24">
+        {icon ?? <Svg width={29} height={29} viewBox="0 0 24 24">
           <Path d={paths[action]} stroke={colors.background} fill={action === 'episodes' ? 'none' : selected ? colors.primary : colors.background}
             strokeWidth={action === 'episodes' ? 2 : 1} strokeLinejoin="round" />
           {action === 'comments' && <>
@@ -110,7 +118,7 @@ export function EpisodeActions({ banner, thumbnailUrl, openEpisodes, episodeId, 
             <Circle cx={12} cy={11.5} r={1.3} fill={colors.ink} />
             <Circle cx={17} cy={11.5} r={1.3} fill={colors.ink} />
           </>}
-        </Svg>
+        </Svg>}
         <Text style={styles.caption}>{typeof caption === 'number' ? formatCount(caption) : caption}</Text>
       </Pressable>
     );

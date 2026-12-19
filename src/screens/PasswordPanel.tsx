@@ -121,7 +121,7 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
 
   // Confirm before ending this device's session.
   function confirmSignOut() {
-    Alert.alert('Sign out?', 'Your saved stories and Mint Coins will stay in your account.', [
+    Alert.alert('Sign out?', 'Your saved stories and account benefits will stay in your account.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', onPress: () => void run(signOut) },
     ]);

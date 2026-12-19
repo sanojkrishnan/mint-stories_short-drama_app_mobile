@@ -5,13 +5,13 @@ import { useIsFocused } from '@react-navigation/native';
 import * as SecureStore from 'expo-secure-store';
 import Svg, { Path } from 'react-native-svg';
 import { apiClient, type ApiResponse } from '../services/apiClient';
-import { changeAlerts, deviceKey, listenForAlerts, supported } from '../services/releaseAlerts';
+import { deviceKey, lastRead } from '../services/accountStorage';
+import { changeAlerts, listenForAlerts, supported } from '../services/releaseAlerts';
 import { colors } from '../theme/colors';
 import { usePalette } from '../theme/ThemeProvider';
 import type { HomeProps } from '../navigation/HomeStack';
 
 type Release = { id: string; dramaId: string; title: string; episodeNumber?: number; createdAt: string };
-const lastRead = 'mint-stories.last-release';
 
 // Keep an in-app release inbox available even without push permissions.
 export function ReleaseBell({ navigation }: Pick<HomeProps, 'navigation'>) {

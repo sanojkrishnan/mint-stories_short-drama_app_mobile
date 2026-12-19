@@ -41,6 +41,18 @@ test('rewatching adds active time and preserves distinct coverage', () => {
   assert.equal(progress.flushView(), undefined);
 });
 
+// Verify rate changes preserve real time and never add skipped footage.
+test('variable playback speed separates viewing time from coverage', () => {
+  const progress = new WatchProgress(0);
+  progress.observe(0, 0, 2);
+  for (let tick = 1; tick <= 8; tick++) progress.observe(tick / 2, tick * 250, 2);
+  progress.seek(30);
+  progress.observe(30, 3000, 0.5);
+  for (let tick = 1; tick <= 8; tick++) progress.observe(30 + tick / 8, 3000 + tick * 250, 0.5);
+  assert.deepEqual(progress.flushView(), { activeSeconds: 4, mediaSeconds: 5, uniqueSeconds: 5 });
+  assert.deepEqual(progress.coverage(), [[0, 4], [30, 31]]);
+});
+
 // Check the periodic and exit positions after resuming.
 test('history saves at ten-second intervals and on exit', () => {
   const progress = new WatchProgress(20);

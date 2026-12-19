@@ -11,7 +11,7 @@ export type QualityControl = { open: () => void };
 export function QualityButton({ control }: { control: QualityControl }) {
   const insets = useSafeAreaInsets();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Video quality" onPress={control.open}
+    <Pressable accessibilityRole="button" accessibilityLabel="Playback speed and video quality" onPress={control.open}
       hitSlop={8} style={[styles.trigger, { top: insets.top, right: insets.right }]}>
       <View pointerEvents="none" style={styles.dots}>
         <View style={styles.dot} />
@@ -23,6 +23,8 @@ export function QualityButton({ control }: { control: QualityControl }) {
 }
 
 type Props = {
+  speed: number;
+  setSpeed: (speed: number) => void;
   setControl: (control?: QualityControl) => void;
   episodeId: string;
   source: Playback;
@@ -32,7 +34,7 @@ type Props = {
 };
 
 // Offer only the renditions encoded for this episode.
-export function QualityMenu({ episodeId, source, visible, setVisible, reload, setControl }: Props) {
+export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVisible, reload, setControl }: Props) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const pending = useRef(false);
@@ -97,15 +99,29 @@ export function QualityMenu({ episodeId, source, visible, setVisible, reload, se
   return (
     <>
       <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-        <Pressable accessibilityLabel="Dismiss quality settings" style={styles.backdrop} onPress={close} />
+        <Pressable accessibilityLabel="Dismiss playback settings" style={styles.backdrop} onPress={close} />
         <View style={[styles.panel, { backgroundColor: palette.surface, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.option}>
-            <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Video quality</Text>
+            <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Playback speed</Text>
             {saving ? <ActivityIndicator color={colors.primary} /> :
               <Pressable accessibilityRole="button" hitSlop={10} onPress={close}>
                 <Text style={[styles.label, { color: palette.text }]}>Close</Text>
               </Pressable>}
           </View>
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(rate =>
+              <Pressable key={rate} accessibilityRole="radio" accessibilityState={{ checked: speed === rate }}
+                disabled={saving} onPress={() => { setSpeed(rate); close(); }}
+                style={{ minWidth: 58, minHeight: 44, paddingHorizontal: 9, borderRadius: 14,
+                  alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: speed === rate ? colors.primary : colors.primary + '18' }}>
+                <Text style={{ fontWeight: '700', color: speed === rate ? colors.background : palette.text }}>
+                  {rate === 1 ? 'Normal' : rate + '\u00d7'}
+                </Text>
+              </Pressable>)}
+          </View>
+          <Text accessibilityRole="header" style={[styles.heading, { color: palette.text, marginTop: 12 }]}>Video quality</Text>
           <Text style={{ color: palette.text }}>Applies to all episodes of this series for your account.</Text>
           {fallback && <Text style={{ color: palette.text }}>
             {source.preferred} is unavailable here. Auto is active for this episode.
@@ -113,7 +129,8 @@ export function QualityMenu({ episodeId, source, visible, setVisible, reload, se
           {failed && <Text accessibilityRole="alert" style={{ color: palette.text }}>
             Could not save quality. Select an option to retry.
           </Text>}
-          <ScrollView style={{ flexShrink: 1 }}>{['auto', ...source.qualities].map(renderOption)}</ScrollView>
+          {['auto', ...source.qualities].map(renderOption)}
+          </ScrollView>
         </View>
       </Modal>
     </>

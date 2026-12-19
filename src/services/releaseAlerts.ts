@@ -1,3 +1,4 @@
+import { deviceKey } from './accountStorage';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -6,7 +7,6 @@ import type { NotificationResponse } from 'expo-notifications';
 
 const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || Constants.easConfig?.projectId;
 export const supported = Boolean(projectId && Constants.appOwnership !== 'expo' && Platform.OS !== 'web');
-export const deviceKey = 'mint-stories.release-device';
 
 // Register only after the viewer explicitly opts into release alerts.
 export async function changeAlerts(enabled: boolean) {
