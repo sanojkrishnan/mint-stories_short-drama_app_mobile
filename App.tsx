@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { VipMembership } from './src/services/VipMembership';
 import { MainTabs } from './src/navigation/MainTabs';
 import { CompanyIntro } from './src/screens/CompanyIntro';
-import { SplashScreen } from './src/screens/SplashScreen';
+import { SplashScreen } from './src/loading/SplashScreen';
 import { onSessionExpired } from './src/services/apiClient';
 import { launchSession } from './src/services/launch';
 

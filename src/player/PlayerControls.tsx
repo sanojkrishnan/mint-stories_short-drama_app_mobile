@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Animated, Easing, StyleSheet } from 'react-native';
 import { createControlTimer } from './controlTimer';
 
-type Controls = { hidden: boolean; timer: ReturnType<typeof createControlTimer>; opacity: Animated.Value };
+type Controls = { scrubbing: boolean; setScrubbing: (active: boolean) => void; hidden: boolean; timer: ReturnType<typeof createControlTimer>; opacity: Animated.Value };
 const Context = createContext<Controls | null>(null);
 
 // Share one transition across the pager, action rail and video surface.
@@ -14,6 +14,7 @@ export function usePlayerControls() {
 
 // Fade only the player controls. The VIP shortcut and bottom navigation stay fixed.
 export function PlayerControls({ children, continued = false }: { children: ReactNode; continued?: boolean }) {
+  const [scrubbing, setScrubbing] = useState(false);
   const [hidden, setHidden] = useState(continued);
   const [timer] = useState(() => createControlTimer(setHidden, continued));
   const opacity = useRef(new Animated.Value(continued ? 0 : 1)).current;
@@ -27,7 +28,7 @@ export function PlayerControls({ children, continued = false }: { children: Reac
     return () => transition.stop();
   }, [hidden, opacity]);
 
-  return <Context.Provider value={{ hidden, timer, opacity }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ hidden, timer, opacity, scrubbing, setScrubbing }}>{children}</Context.Provider>;
 }
 
 // Keep fading buttons out of the touch and accessibility trees when hidden.

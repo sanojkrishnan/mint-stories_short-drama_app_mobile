@@ -1,7 +1,6 @@
+import { Spinner } from '../loading/Spinner';
 ﻿import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRoute } from '@react-navigation/native';
-import type { PlayerProps } from '../navigation/HomeStack';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { shareSeries } from '../services/shareSeries';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { setFavorite } from '../services/drama';
@@ -20,6 +19,8 @@ const paths = {
 type Props = {
   banner: boolean;
   thumbnailUrl?: string;
+  coverUrl?: string;
+  synopsis?: string;
   openEpisodes: () => void;
   episodeId: string;
   dramaId: string;
@@ -36,8 +37,7 @@ function formatCount(count: number) {
 }
 
 // Keep requests and controls scoped to the mounted episode.
-export function EpisodeActions({ banner, thumbnailUrl, openEpisodes, episodeId, dramaId, number, commenting, setCommenting }: Props) {
-  const { coverUrl, synopsis } = useRoute<PlayerProps['route']>().params;
+export function EpisodeActions({ banner, coverUrl, synopsis, thumbnailUrl, openEpisodes, episodeId, dramaId, number, commenting, setCommenting }: Props) {
   const [state, setState] = useState<SocialState>();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -149,7 +149,7 @@ export function EpisodeActions({ banner, thumbnailUrl, openEpisodes, episodeId, 
         <Pressable accessibilityRole="button" style={styles.button} onPress={retry}>
           <Text style={styles.caption}>Retry</Text>
         </Pressable>
-      ) : <ActivityIndicator color={colors.background} />}
+      ) : <Spinner color={colors.background} />}
     </View>
   );
 }

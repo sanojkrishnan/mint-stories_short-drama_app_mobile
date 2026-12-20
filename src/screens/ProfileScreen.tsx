@@ -190,7 +190,7 @@ export function ProfileScreen() {
       {!profile && <Pressable disabled={busy} onPress={() => run(refresh)}>
         <Text style={label}>{busy ? 'Loading profile...' : message + ' Tap to retry.'}</Text>
       </Pressable>}
-      <ProfileSupport />
+      <ProfileSupport onSubmitted={() => run(refresh)} />
       {focused && profile?.type === 'registered' && <DeleteAccount />}
     </ScrollView>
     </SafeAreaView>

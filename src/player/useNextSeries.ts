@@ -10,7 +10,11 @@ import type { Drama } from '../services/home';
 async function prepareSeries(dramaId: string, signal: AbortSignal) {
   const result = await apiClient.get<ApiResponse<Drama | null>>('/dramas/' + dramaId + '/next', { signal });
   const drama = result.data.data;
-  if (!drama) return null;
+  return drama ? prepareEpisodes(drama, signal, true) : null;
+}
+
+// Load the regular episode picker without consuming a playback grant.
+export async function prepareEpisodes(drama: Drama, signal: AbortSignal, continued = false) {
   const [page, eligible] = await Promise.all([
     getEpisodePage(drama._id, 1, signal),
     getEpisodeAccess(drama._id, signal),
@@ -18,7 +22,7 @@ async function prepareSeries(dramaId: string, signal: AbortSignal) {
   if (page.items[0]?.episodeNumber !== 1 || !eligible.includes(1)) return null;
   return { dramaId: drama._id, episodes: page.items, total: page.lastNumber ?? page.total,
     seriesTitle: drama.title, coverUrl: drama.coverUrl, synopsis: drama.synopsis,
-    eligible, episodeNumber: 1, positionSeconds: 0, continued: true };
+    eligible, episodeNumber: 1, positionSeconds: 0, continued };
 }
 
 // Discard late continuations if the viewer replays, changes episode or leaves.

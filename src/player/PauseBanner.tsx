@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
-import Constants from 'expo-constants';
+import { loadMobileAds } from '../services/mobileAds';
 
 type Ads = typeof import('react-native-google-mobile-ads');
 const unit = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_IOS_BANNER_UNIT : process.env.EXPO_PUBLIC_ANDROID_BANNER_UNIT;
@@ -11,9 +11,10 @@ export function PauseBanner({ setBanner }: { setBanner: (visible: boolean) => vo
   const [failed, setFailed] = useState(false);
   // Ignore initialization after the user resumes.
   useEffect(() => {
-    if ((!unit && !__DEV__) || Constants.appOwnership === 'expo') return;
+    if (!unit && !__DEV__) return;
     let mounted = true;
-    import('react-native-google-mobile-ads').then(async ads => {
+    loadMobileAds().then(async ads => {
+      if (!mounted || !ads) return;
       await ads.default().initialize();
       if (mounted) setSdk(ads);
     }).catch(() => { if (mounted) setFailed(true); });

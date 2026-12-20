@@ -1,9 +1,10 @@
+import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { usePagedList } from '../catalogue/usePagedList';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useIsFocused } from '@react-navigation/native';
-import { ActivityIndicator, Pressable, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, FlatList, StyleSheet, Text, View } from 'react-native';
 import type { DramaProps } from '../navigation/HomeStack';
 import { getDramaDetail, getEpisodePage, type DramaDetail, type Episode } from '../services/drama';
 import { colors } from '../theme/colors';
@@ -67,7 +68,7 @@ export function DramaScreen({ route, navigation }: DramaProps) {
       </View>
     );
   }
-  if (!detail) return <ActivityIndicator style={styles.center} color={colors.primary} accessibilityLabel="Loading drama" />;
+  if (!detail) return <Spinner style={styles.center} color={colors.primary} accessibilityLabel="Loading drama" />;
 
   return <EpisodeList detail={detail} play={play} />;
 }
@@ -126,7 +127,7 @@ function EpisodeList({ detail, play }: { detail: DramaDetail; play: (episode: Ep
           <Text style={styles.heading} accessibilityRole="header">Episodes</Text>
         </View>}
         ListEmptyComponent={<Text style={styles.number}>No episodes available yet.</Text>}
-        ListFooterComponent={list.phase === 'loading' ? <ActivityIndicator color={colors.primary} /> :
+        ListFooterComponent={list.phase === 'loading' ? <Spinner color={colors.primary} /> :
           list.phase === 'failed' ? <Pressable accessibilityRole="button" onPress={list.retry}>
             <Text style={styles.number}>Could not load episodes. Retry</Text>
           </Pressable> : undefined} />

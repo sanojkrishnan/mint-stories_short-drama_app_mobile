@@ -34,9 +34,11 @@ export async function reportView(playbackId: string, sample: ViewSample, ranges?
   const request = apiClient.post('/analytics/view', { playbackId, ...sample, ranges });
   reports.add(request);
   try {
-    await request;
+    const result = await request;
+    return result.data?.data?.completed === true;
   } catch {
     console.warn('Could not report playback.');
+    return false;
   } finally {
     reports.delete(request);
   }

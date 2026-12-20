@@ -5,6 +5,7 @@ export type Drama = {
   _id: string;
   title: string;
   coverUrl?: string;
+  featuredCoverUrl?: string;
   synopsis?: string;
   totalEpisodes?: number;
   viewCount?: number;

@@ -3,7 +3,7 @@ import { createNativeStackNavigator, type NativeStackHeaderProps, type NativeSta
 import { PlayerScreen } from '../player/PlayerScreen';
 import type { Episode } from '../services/drama';
 import { HomeScreen } from '../home/HomeScreen';
-import { DiscoverScreen } from '../catalogue/DiscoverScreen';
+import { ForYouScreen } from '../catalogue/ForYouScreen';
 import { SearchScreen } from '../catalogue/SearchScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,7 +19,7 @@ type HomeRoutes = {
 };
 
 export type HomeProps = NativeStackScreenProps<HomeRoutes, 'Catalogue'>;
-export type DiscoverProps = NativeStackScreenProps<HomeRoutes, 'Browse'>;
+export type ForYouProps = NativeStackScreenProps<HomeRoutes, 'Browse'>;
 export type SearchProps = NativeStackScreenProps<HomeRoutes, 'Search'>;
 export type LibraryProps = NativeStackScreenProps<HomeRoutes, 'Saved'>;
 export type DramaProps = NativeStackScreenProps<HomeRoutes, 'Drama'>;
@@ -32,8 +32,8 @@ export function HomeStack() {
   return <StoryStack start="Catalogue" />;
 }
 
-// Keep Discover navigation independent from Home.
-export function DiscoverStack() {
+// Keep For You navigation independent from Home.
+export function ForYouStack() {
   return <StoryStack start="Browse" />;
 }
 
@@ -54,7 +54,7 @@ function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
   return (
     <Stack.Navigator initialRouteName={start} screenOptions={{ header: renderHeader }}>
       <Stack.Screen name="Catalogue" component={HomeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Browse" component={DiscoverScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Browse" component={ForYouScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Saved" component={LibraryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Search' }} />
       <Stack.Screen name="Drama" component={DramaScreen} options={{ title: 'Drama detail' }} />

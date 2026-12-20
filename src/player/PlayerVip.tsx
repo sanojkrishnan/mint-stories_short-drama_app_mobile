@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useVip } from '../services/VipMembership';
-import { MintCoinLoader } from '../screens/MintCoinLoader';
+import { MintCoinLoader } from '../loading/MintCoinLoader';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { getVipOffers } from '../services/rewards';

@@ -1,5 +1,6 @@
+import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
 
 /** Show startup progress or a recoverable connection failure. */
@@ -18,7 +19,7 @@ export function SplashScreen({ retry }: { retry?: () => void }) {
             <Text style={styles.label}>Retry</Text>
           </Pressable>
         </>
-      ) : <ActivityIndicator accessibilityLabel="Starting session" color={colors.primary} />}
+      ) : <Spinner accessibilityLabel="Starting session" color={colors.primary} />}
     </View>
   );
 }

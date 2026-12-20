@@ -1,6 +1,7 @@
+import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StoryCard } from '../home/StoryCard';
 import { setFavorite, type DramaDetail } from '../services/drama';
 import { colors } from '../theme/colors';
@@ -47,7 +48,7 @@ export function DramaSummary({ detail }: { detail: DramaDetail }) {
           <Pressable accessibilityRole="button" accessibilityState={{ selected, busy: saving }}
             accessibilityLabel={selected ? 'Remove from favorites' : 'Add to favorites'}
             disabled={saving} onPress={toggleFavorite} style={styles.favorite}>
-            {saving ? <ActivityIndicator color={colors.primary} /> : (
+            {saving ? <Spinner color={colors.primary} /> : (
               <Text style={styles.heart}>{selected ? '♥' : '♡'}</Text>
             )}
             <Text style={styles.action}>{selected ? 'Saved' : 'Favorite'}</Text>

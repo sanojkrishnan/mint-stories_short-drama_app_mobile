@@ -1,5 +1,6 @@
+import { Spinner } from '../loading/Spinner';
 ﻿import { useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setSeriesQuality, type Playback } from '../services/playback';
 import { colors } from '../theme/colors';
@@ -103,7 +104,7 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
         <View style={[styles.panel, { backgroundColor: palette.surface, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.option}>
             <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Playback speed</Text>
-            {saving ? <ActivityIndicator color={colors.primary} /> :
+            {saving ? <Spinner color={colors.primary} /> :
               <Pressable accessibilityRole="button" hitSlop={10} onPress={close}>
                 <Text style={[styles.label, { color: palette.text }]}>Close</Text>
               </Pressable>}

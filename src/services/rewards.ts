@@ -1,3 +1,4 @@
+import { loadMobileAds } from './mobileAds';
 import { Platform } from 'react-native';
 import { apiClient, type ApiResponse } from './apiClient';
 
@@ -6,7 +7,7 @@ export type Product = { id: string; title?: string; days?: number; coins?: numbe
   offer?: Product & { expiresAt: string } };
 export type Wallet = { vipStartedAt?: string | null; vipUntil: string | null; products: Product[]; purchaseCount: number; checkin: { date: string; day: number; claimed: boolean; coins: number[] }; userId: string; coins: number; tasks: Task[]; serverTime: number;
   waits: { queue: 'video' | 'follow'; count: number; limit: number; available: number }[];
-  price: number; ads: number; watched: string[]; unlocks: string[] };
+  feedbackCoins: number; price: number; freeEpisodes: number; ads: number; watched: string[]; unlocks: string[] };
 
 // Guests receive the public pass list without wallet details.
 export async function getVipOffers() {
@@ -22,7 +23,9 @@ export async function getWallet() {
 export async function watchAd(wallet: Wallet, kind: 'episode' | 'task' | 'checkin', id: string) {
   const unit = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_IOS_REWARDED_UNIT : process.env.EXPO_PUBLIC_ANDROID_REWARDED_UNIT;
   if (!unit) throw new Error('Rewarded ads are unavailable on this device.');
-  const { RewardedAd, RewardedAdEventType, AdEventType, default: ads } = await import('react-native-google-mobile-ads');
+  const sdk = await loadMobileAds();
+  if (!sdk) throw new Error('Rewarded ads are unavailable in this app build.');
+  const { RewardedAd, RewardedAdEventType, AdEventType, default: ads } = sdk;
   await ads().initialize();
   const ad = RewardedAd.createForAdRequest(unit, {
     requestNonPersonalizedAdsOnly: true,

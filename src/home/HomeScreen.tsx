@@ -1,6 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
 import { waitForViews } from '../services/progress';
-import { ReleaseBell } from './ReleaseBell';
+import Svg, { Path } from 'react-native-svg';
+import { useReleaseAlerts } from './useReleaseAlerts';
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
 import { ScreenHeader } from '../screens/ScreenHeader';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
@@ -8,12 +9,14 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getHome, type Channel, type HomeData, type Story } from '../services/home';
 import { colors } from '../theme/colors';
-import { HomeNotice, HomeSkeleton } from './HomeStates';
+import { HomeSkeleton } from '../loading/HomeSkeleton';
+import { HomeNotice } from './HomeStates';
 import { StoryStrip } from './StoryStrip';
 import type { HomeProps } from '../navigation/HomeStack';
 
 /** Load the catalogue and keep the previous results visible during refresh. */
 export function HomeScreen({ navigation }: HomeProps) {
+  useReleaseAlerts(navigation);
   const focused = useIsFocused();
   const styles = useStyles();
   const palette = usePalette();
@@ -93,15 +96,21 @@ export function HomeScreen({ navigation }: HomeProps) {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
-      <ScreenHeader title={<>Mint <Text style={styles.highlight}>Stories</Text></>}>
-        <ReleaseBell navigation={navigation} />
-      </ScreenHeader>
+      <ScreenHeader title={<>Mint <Text style={styles.highlight}>Stories</Text></>} />
       <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload}
           colors={[colors.primary]} tintColor={colors.primary} progressBackgroundColor={palette.surface} />}>
         {!data && loading && <HomeSkeleton />}
         {failed && <HomeNotice message="Couldn’t load stories. Check your connection." retry={reload} />}
         {!!data?.banners.length && <StoryStrip key={'featured-' + revision} rowId="featured" stories={data.banners} open={openDrama} />}
+        <Pressable accessibilityRole="button" accessibilityLabel="Search series" style={styles.search}
+          onPress={() => navigation.navigate('Search')}>
+          <Svg width={21} height={21} viewBox="0 0 24 24">
+            <Path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"
+              fill="none" stroke={palette.text} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+          <Text style={styles.placeholder}>Search series</Text>
+        </Pressable>
         {hasCatalogue && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {data.channels.map(renderChip)}
@@ -124,9 +133,13 @@ export function HomeScreen({ navigation }: HomeProps) {
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.surface },
-  content: { gap: 22, paddingTop: 22, paddingBottom: 36, flexGrow: 1 },
+  content: { gap: 16, paddingTop: 12, paddingBottom: 36, flexGrow: 1 },
   highlight: { color: colors.primary },
-  chips: { paddingHorizontal: 20, gap: 10 },
+  search: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 46, borderRadius: 23,
+    marginHorizontal: 16, paddingHorizontal: 16, backgroundColor: palette.text + '10',
+    borderWidth: 1, borderColor: palette.text + '26' },
+  placeholder: { fontSize: 16, color: palette.text, opacity: 0.75 },
+  chips: { paddingHorizontal: 16, gap: 8 },
   chip: {
     minHeight: 44, paddingHorizontal: 18, justifyContent: 'center', borderRadius: 24,
     borderWidth: 1, borderColor: colors.primary,

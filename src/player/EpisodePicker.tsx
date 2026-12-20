@@ -1,7 +1,8 @@
+import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useState } from 'react';
 import { firstInWindow, useEpisodeWindow, windowSize } from './useEpisodeWindow';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Episode } from '../services/drama';
 import { colors } from '../theme/colors';
@@ -83,7 +84,7 @@ export function EpisodePicker({ eligible, total, dramaId, episodes, current, set
         </View>}
         {failed ? <Pressable onPress={retry} accessibilityRole="button">
           <Text style={styles.text}>Could not load episodes. Retry</Text>
-        </Pressable> : loading ? <ActivityIndicator color={colors.primary} /> :
+        </Pressable> : loading ? <Spinner color={colors.primary} /> :
           <ScrollView contentContainerStyle={styles.grid}>{numbers.map(renderTile)}</ScrollView>}
       </View>
     </Modal>

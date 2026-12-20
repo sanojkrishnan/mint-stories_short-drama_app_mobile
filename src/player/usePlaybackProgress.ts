@@ -10,11 +10,13 @@ export type Session = {
   episodeNumber: number;
   progress: WatchProgress;
   playbackId?: string;
+  onCompleted?: () => void;
 };
 
 // Bridge native events to a session that survives signed URL replacement.
 export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStatus, session: Session, pictureActive: boolean) {
   const { dramaId, episodeNumber, progress, playbackId } = session;
+  const confirmed = useRef(false);
   const restored = useRef(false);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
 
@@ -34,7 +36,13 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
       return;
     }
     const sample = progress.observe(currentTime, performance.now(), player.playbackRate);
-    if (sample && playbackId) void reportView(playbackId, sample, progress.coverage());
+    if (sample && playbackId) {
+      void reportView(playbackId, sample, progress.coverage()).then(completed => {
+        if (!completed || confirmed.current) return;
+        confirmed.current = true;
+        session.onCompleted?.();
+      });
+    }
     const position = progress.checkpoint();
     if (position !== undefined) saveHistory(dramaId, episodeNumber, position);
   }

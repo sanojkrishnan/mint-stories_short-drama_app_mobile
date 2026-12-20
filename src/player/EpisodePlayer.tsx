@@ -5,7 +5,8 @@ import { UnlockEpisode } from './UnlockEpisode';
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { EpisodeTransition, LoadingIndicator } from './EpisodeTransition';
+import { EpisodeTransition } from './EpisodeTransition';
+import { VideoLoader } from '../loading/VideoLoader';
 import { getPlayback, type Playback } from '../services/playback';
 import { colors } from '../theme/colors';
 import { QualityMenu, type QualityControl } from './QualityMenu';
@@ -19,11 +20,14 @@ type EpisodeProps = {
   setSpeed: (speed: number) => void;
   vipExpiry: string;
   final: boolean;
+  automatic: boolean;
+  onCompleted?: () => void;
   commenting: boolean;
   setCommenting: (open: boolean) => void;
   dramaId: string;
   episode: Episode;
   setQualityControl: (control?: QualityControl) => void;
+  coverUrl?: string;
   synopsis?: string;
   openEpisodes: () => void;
   initialPosition: number;
@@ -32,10 +36,12 @@ type EpisodeProps = {
 };
 
 // Keep the playback ID and measured progress across retries.
-export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
-  synopsis, openEpisodes, setQualityControl }: EpisodeProps) {
+export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, automatic, onCompleted, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
+  coverUrl, synopsis, openEpisodes, setQualityControl }: EpisodeProps) {
   const { timer } = usePlayerControls();
   const { update } = useVip();
+  // Only the initial request for an automatically selected episode can spend coins.
+  const [autoUnlock] = useState(automatic);
   const [rendered, setRendered] = useState(false);
 
   // Keep the poster visible through URL retrieval and decoder startup.
@@ -67,7 +73,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, commenting, s
     // Ignore stale responses when navigation or a retry cancels the request.
     async function loadPlayback() {
       try {
-        const result = await getPlayback(episodeId, controller.signal, playbackId.current);
+        const result = await getPlayback(episodeId, controller.signal, playbackId.current, autoUnlock && attempt === 0);
         if (controller.signal.aborted) return;
         if (result.vipUntil) update(result);
         playbackId.current = result.playbackId;
@@ -76,6 +82,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, commenting, s
         if (controller.signal.aborted) return;
         const code = axios.isAxiosError(error) && error.response?.data?.code;
         if (code === 'PREVIOUS_EPISODE_REQUIRED') return setFailure(code);
+        if (code === 'LOW_BALANCE') return setFailure('UNLOCK_REQUIRED');
         if (code === 'GUEST_LIMIT' || code === 'UNLOCK_REQUIRED') return setFailure(code);
         if (code === 'UNKNOWN_PLAYBACK') {
           playbackId.current = undefined;
@@ -89,7 +96,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, commenting, s
     void loadPlayback();
     // Cancel pending URL requests on blur.
     return () => controller.abort();
-  }, [episodeId, attempt]);
+  }, [episodeId, attempt, autoUnlock]);
 
   // Refresh access when the current VIP pass expires during playback.
   useEffect(() => {
@@ -162,15 +169,15 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, commenting, s
   return <>
     {source && <EpisodeTransition ready={rendered}><VideoSurface rendered={rendered} speed={speed} onFirstFrame={revealVideo} synopsis={synopsis}
       title={episode.title?.trim() || 'Episode ' + episode.episodeNumber}
-      source={source} session={{ progress, dramaId, episodeNumber, playbackId: source.playbackId }} onError={showPlaybackError}
+      source={source} session={{ progress, onCompleted, dramaId, episodeNumber, playbackId: source.playbackId }} onError={showPlaybackError}
       next={final ? continuation.continueSeries : next} replay={replay} setBanner={setBanner} wantsPlayback={wantsPlayback} suspended={suspended || commenting || choosingQuality} /></EpisodeTransition>}
     {!rendered && <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Show controls" onPress={timer.reveal}>
-      <LoadingIndicator />
+      <VideoLoader />
     </Pressable>}
     {qualityMenu}
     {!!continuation.message && <Text pointerEvents="none" style={[styles.label, { position: 'absolute',
       top: '30%', left: 24, right: 64 }]}>{continuation.message}</Text>}
-    <ControlLayer><EpisodeActions banner={banner} thumbnailUrl={episode.thumbnailUrl} openEpisodes={openEpisodes} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
+    <ControlLayer><EpisodeActions coverUrl={coverUrl} synopsis={synopsis} banner={banner} thumbnailUrl={episode.thumbnailUrl} openEpisodes={openEpisodes} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
       commenting={commenting} setCommenting={setCommenting} /></ControlLayer>
   </>;
 }

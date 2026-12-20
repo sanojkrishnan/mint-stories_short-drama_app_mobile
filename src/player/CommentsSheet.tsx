@@ -1,6 +1,7 @@
+import { Spinner } from '../loading/Spinner';
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable,
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable,
   StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getComments, postComment, type EpisodeComment } from '../services/social';
@@ -111,7 +112,7 @@ export function CommentsSheet({ guest, episodeId, close, added }: Props) {
           <FlatList style={{ flex: 1 }} ref={list} data={items} renderItem={renderComment} keyboardShouldPersistTaps="handled"
             onEndReached={reachEnd} onEndReachedThreshold={0.5} keyExtractor={commentKey}
             ListEmptyComponent={!loading && !failed ? <Text style={styles.text}>Be the first to comment.</Text> : undefined}
-            ListFooterComponent={loading ? <ActivityIndicator color={colors.primary} /> : failed || cursor ? (
+            ListFooterComponent={loading ? <Spinner color={colors.primary} /> : failed || cursor ? (
               <Pressable onPress={loadMore} accessibilityRole="button">
                 <Text style={styles.action}>{failed ? 'Could not load comments. Retry' : 'Older comments'}</Text>
               </Pressable>

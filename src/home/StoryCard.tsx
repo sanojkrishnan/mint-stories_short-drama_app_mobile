@@ -13,16 +13,17 @@ type Props = {
   open?: (story: Story) => void;
   bannerWidth?: number;
   fillWidth?: boolean;
+  tileWidth?: number;
 };
 
 /** Reset the image state whenever an editor replaces the cover. */
 export function StoryCard(props: Props) {
-  const uri = resolveCoverUrl(props.story.coverUrl, baseURL);
+  const uri = resolveCoverUrl((props.bannerWidth && props.story.featuredCoverUrl) || props.story.coverUrl, baseURL);
   return <StoryArtwork key={uri ?? 'placeholder'} {...props} uri={uri} />;
 }
 
 /** Keep the illustrated title visible until the remote image actually loads. */
-function StoryArtwork({ story, index, open, bannerWidth, fillWidth, uri }: Props & { uri?: string }) {
+function StoryArtwork({ story, index, open, bannerWidth, fillWidth, tileWidth, uri }: Props & { uri?: string }) {
   const styles = useStyles();
   const [hasCover, setHasCover] = useState(false);
   const accent = index % 2 === 0 ? colors.primary : colors.ink;
@@ -37,8 +38,8 @@ function StoryArtwork({ story, index, open, bannerWidth, fillWidth, uri }: Props
   return (
     <Pressable disabled={!open} accessibilityRole={open ? 'button' : 'image'}
       accessibilityLabel={story.title + ', ' + views + (views === 1 ? ' view' : ' views')} onPress={showDetail}
-      style={{ width: fillWidth ? '100%' : bannerWidth ?? 138 }}>
-      <View style={[styles.art, !!bannerWidth && styles.banner, { backgroundColor: accent }]}>
+      style={{ width: fillWidth ? '100%' : bannerWidth ?? tileWidth ?? 138 }}>
+      <View style={[styles.art, !!(tileWidth || fillWidth) && styles.tile, !!bannerWidth && styles.banner, { backgroundColor: accent }]}>
         {!hasCover && (
           <>
             <View style={styles.orbit} />
@@ -84,8 +85,9 @@ function StoryArtwork({ story, index, open, bannerWidth, fillWidth, uri }: Props
 
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
-  art: { aspectRatio: 9 / 16, borderRadius: 18, padding: 14, overflow: 'hidden', justifyContent: 'space-between' },
-  banner: { aspectRatio: undefined, height: 216, padding: 22, borderRadius: 24 },
+  art: { aspectRatio: 9 / 16, borderRadius: 11, padding: 6, overflow: 'hidden', justifyContent: 'space-between' },
+  tile: { aspectRatio: 3 / 4 },
+  banner: { aspectRatio: 16 / 9, padding: 16, borderRadius: 18 },
   orbit: {
     position: 'absolute', right: -60, top: -60, width: 200, height: 200, borderRadius: 100,
     borderWidth: 22, borderColor: colors.background, opacity: 0.14,
@@ -94,12 +96,12 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   featured: { color: colors.background, fontWeight: '800', fontSize: 11, letterSpacing: 1.3,
     textShadowColor: colors.ink, textShadowRadius: 4 },
-  views: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  count: { color: colors.background, fontSize: 12, fontWeight: '800',
+  views: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  count: { flexShrink: 1, color: colors.background, fontSize: 11, fontWeight: '800',
     textShadowColor: colors.ink, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 2 },
   shadow: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '66%' },
-  title: { marginTop: 'auto', color: colors.background, fontWeight: '700', fontSize: 15, lineHeight: 19,
+  title: { marginTop: 'auto', color: colors.background, fontWeight: '700', fontSize: 14, lineHeight: 17,
     textShadowColor: colors.ink, textShadowRadius: 4 },
   large: { fontSize: 22, lineHeight: 26, letterSpacing: -0.5 },
-  label: { color: palette.text, fontWeight: '600', marginTop: 6, fontSize: 14 },
+  label: { color: palette.text, fontWeight: '600', marginTop: 4, fontSize: 11 },
 }));

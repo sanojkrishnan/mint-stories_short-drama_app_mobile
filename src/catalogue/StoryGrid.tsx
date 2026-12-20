@@ -1,6 +1,7 @@
+import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { StoryCard } from '../home/StoryCard';
 import type { Story } from '../services/home';
 import type { LoadStories } from '../services/catalogue';
@@ -78,7 +79,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
     void fetchPage(failedPage.current);
   }
 
-  // Reuse the Home cover design at half the available row width.
+  // Reuse the Home cover design at one quarter of the row width.
   function renderStory({ item, index }: { item: Story; index: number }) {
     return (
       <View style={styles.cell}>
@@ -106,7 +107,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
       );
     }
     if (phase === 'loading' || phase === 'more') {
-      return <ActivityIndicator style={styles.notice} color={colors.primary} accessibilityLabel="Loading stories" />;
+      return <Spinner style={styles.notice} color={colors.primary} accessibilityLabel="Loading stories" />;
     }
     if (phase === 'idle' && nextPage.current) {
       return (
@@ -120,7 +121,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
   }
 
   return (
-    <FlatList data={stories} numColumns={2} renderItem={renderStory} keyExtractor={storyKey}
+    <FlatList data={stories} numColumns={3} renderItem={renderStory} keyExtractor={storyKey}
       contentContainerStyle={styles.grid} keyboardShouldPersistTaps="handled"
       onEndReached={loadMore} onEndReachedThreshold={0.4} ListFooterComponent={status()}
       refreshControl={<RefreshControl refreshing={phase === 'refresh'} onRefresh={refresh}
@@ -130,8 +131,8 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
 
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
-  grid: { paddingHorizontal: 12, paddingBottom: 28, flexGrow: 1 },
-  cell: { width: '50%', padding: 7 },
+  grid: { paddingHorizontal: 13, paddingBottom: 28, flexGrow: 1 },
+  cell: { width: '33.333333%', paddingHorizontal: 3, paddingVertical: 6 },
   notice: { alignItems: 'center', padding: 28, gap: 16 },
   message: { textAlign: 'center', fontSize: 16, color: palette.text },
   retry: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24 },

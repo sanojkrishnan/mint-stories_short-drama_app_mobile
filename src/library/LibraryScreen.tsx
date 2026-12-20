@@ -1,8 +1,9 @@
+import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { ScreenHeader } from '../screens/ScreenHeader';
 import { useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StoryGrid } from '../catalogue/StoryGrid';
 import type { LibraryProps } from '../navigation/HomeStack';
@@ -75,7 +76,7 @@ export function LibraryScreen({ navigation }: LibraryProps) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={'Remove ' + story.title + ' from favorites'}
         accessibilityState={{ busy }} style={styles.remove} onPress={removeFavorite} disabled={!!removing}>
-        {busy ? <ActivityIndicator color={colors.primary} /> : <Text style={styles.removeLabel}>Remove</Text>}
+        {busy ? <Spinner color={colors.primary} /> : <Text style={styles.removeLabel}>Remove</Text>}
       </Pressable>
     );
   }
@@ -107,7 +108,7 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   selected: { backgroundColor: colors.primary },
   label: { color: palette.text, fontWeight: '700', fontSize: 15 },
   light: { color: colors.background },
-  remove: { padding: 12, alignItems: 'center', minHeight: 44 },
-  removeLabel: { color: colors.primary, fontSize: 15, fontWeight: '700' },
+  remove: { paddingVertical: 12, alignItems: 'center', minHeight: 44 },
+  removeLabel: { color: colors.primary, fontSize: 12, fontWeight: '700' },
   error: { marginHorizontal: 20, marginBottom: 12, color: palette.text, fontWeight: '600' },
 }));

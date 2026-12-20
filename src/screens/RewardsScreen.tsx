@@ -1,5 +1,6 @@
-import { MintCoinLoader } from './MintCoinLoader';
+import { MintCoinLoader } from '../loading/MintCoinLoader';
 import { useVip, type Membership } from '../services/VipMembership';
+import { ProfileSupport } from './ProfileSupport';
 import { VipPlans } from './VipPlans';
 import { StoreOffers } from './StoreOffers';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -134,7 +135,7 @@ function EarnRewards() {
             fontSize: 26, fontWeight: '800' }}>{mintAmount(wallet.coins)}</Text>
         </View>
         <Text style={{ color: colors.background }}>
-          First 5 episodes free per series, then {mintAmount(wallet.price)} or ads
+          First {wallet.freeEpisodes} episodes free per series, then {mintAmount(wallet.price)} or ads
         </Text>
       </Pressable>
       {wallet.checkin?.coins.length === 7 && <View style={{ gap: 10 }}>
@@ -160,12 +161,13 @@ function EarnRewards() {
       <StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy} confirmed={setWallet} />
       <Text onLayout={event => setTasksTop(event.nativeEvent.layout.y)}
         style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>
+      {wallet.feedbackCoins > 0 && <ProfileSupport reward={wallet.feedbackCoins} onSubmitted={() => run()} />}
       {wallet.waits?.map(wait => <Text key={wait.queue} style={{ color: text }}>
         {wait.queue === 'video' ? 'Watch videos' : 'Follow or subscribe'} ({wait.count}/{wait.limit}) - {
           wait.count >= wait.limit ? 'Daily limit reached' : 'Next link'} at {new Date(wait.available).toLocaleTimeString()}
       </Text>)}
       {wallet.tasks.map(task => <TaskCard key={task._id} task={task} busy={busy} submit={() => run(task)} />)}
-      {!wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
+      {!wallet.feedbackCoins && !wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
     </>}
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
     {!guest && <RewardButton title={busy ? 'Please wait...' : 'Refresh rewards'} secondary
