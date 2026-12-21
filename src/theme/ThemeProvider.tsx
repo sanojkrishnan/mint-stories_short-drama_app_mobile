@@ -3,8 +3,8 @@ import { Animated, Easing, StatusBar, StyleSheet, useColorScheme, useWindowDimen
 import { ThemeIcon } from './ThemeIcon';
 import { colors } from './colors';
 
-const light = { dark: false, surface: colors.background, text: colors.ink };
-const dark = { dark: true, surface: colors.darkSurface, text: colors.background };
+const light = { dark: false, unavailable: colors.unavailableLight, surface: colors.background, text: colors.ink, goldText: colors.coinEdge, goldDetail: colors.ink, panel: colors.background };
+const dark = { dark: true, unavailable: colors.unavailableDark, surface: colors.darkSurface, text: colors.background, goldText: colors.coinGold, goldDetail: colors.coinHighlight, panel: colors.ink };
 type Palette = typeof light | typeof dark;
 type Origin = { x: number; y: number; dark: boolean; width: number; height: number };
 type Controls = {

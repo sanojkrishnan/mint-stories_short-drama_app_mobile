@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { getWallet, type Product, type Wallet } from '../services/rewards';
 import { colors } from '../theme/colors';
+import { usePalette } from '../theme/ThemeProvider';
 import { MintCoin, mintAmount } from '../theme/MintCoin';
 
 type Props = { coinsOnly?: boolean; vipOnly?: boolean; wallet: Wallet; text: string; busy: boolean; setBusy: (value: boolean) => void;
@@ -42,6 +43,7 @@ async function purchase(wallet: Wallet, product: Product) {
 
 // Share the same live catalogue between Rewards and the player.
 export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, confirmed }: Props) {
+  const { surface, goldText, dark, panel } = usePalette();
   const { update } = useVip();
   const [message, setMessage] = useState('');
 
@@ -65,19 +67,19 @@ export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, c
     const label = mintAmount(product.coins ?? 0);
     return <Pressable accessibilityRole="button" key={product.id} disabled={busy} onPress={() => buy(product)}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12,
-        backgroundColor: colors.coinHighlight, opacity: busy || pressed ? 0.65 : 1 })}>
-      <Text style={{ color: colors.ink, flex: 1, fontWeight: '900', fontSize: 15 }}>{label}</Text>
+        backgroundColor: dark ? panel : colors.coinHighlight, opacity: busy || pressed ? 0.65 : 1 })}>
+      <Text style={{ color: dark ? colors.coinHighlight : colors.ink, flex: 1, fontWeight: '900', fontSize: 15 }}>{label}</Text>
       <Text style={{ color: colors.ink, fontWeight: '900', fontSize: 16, backgroundColor: colors.coinGold,
         paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 }}>{'\u20b9' + product.price.toLocaleString('en-IN')}</Text>
     </Pressable>;
   }
 
   return <View style={{ gap: 12 }}>
-    {!vipOnly && !wallet.vipUntil && <View style={{ backgroundColor: colors.darkSurface, borderColor: colors.coinGold,
+    {!vipOnly && !wallet.vipUntil && <View style={{ backgroundColor: surface, borderColor: colors.coinGold,
       borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <MintCoin size={30} />
-        <Text style={{ color: colors.coinGold, fontWeight: '800', fontSize: 18, flex: 1 }}>Buy Mint Coins</Text>
+        <Text style={{ color: goldText, fontWeight: '800', fontSize: 18, flex: 1 }}>Buy Mint Coins</Text>
       </View>
       {wallet.products.filter(item => item.coins).map(offer)}
     </View>}

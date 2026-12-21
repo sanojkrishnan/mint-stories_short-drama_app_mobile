@@ -1,29 +1,52 @@
 import { useEffect, useState } from 'react';
 import { MintCoin, mintAmount } from '../theme/MintCoin';
-import { ScrollView, Button, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Button, Text, View } from 'react-native';
 import { MintCoinLoader } from '../loading/MintCoinLoader';
+import { UnlockOptions } from './UnlockOptions';
 import { StoreOffers } from '../screens/StoreOffers';
 import type { ForYouProps, PlayerProps } from '../navigation/HomeStack';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { colors } from '../theme/colors';
-import { apiClient } from '../services/apiClient';
+import { usePalette } from '../theme/ThemeProvider';
+import { unlockWithCoins } from '../services/playback';
 import { getWallet, watchAd, type Wallet } from '../services/rewards';
 
-type Props = { number: number; guest: boolean; episodeId: string; retry: () => void };
+type Props = { onSpent: (amount: number) => void; number: number; guest: boolean; episodeId: string; retry: () => void };
 
 // Offer an explicit unlock choice before charging or starting an ad.
-export function UnlockEpisode({ number, guest, episodeId, retry }: Props) {
+export function UnlockEpisode({ number, guest, episodeId, retry, onSpent }: Props) {
+  const { text } = usePalette();
   const navigation = useNavigation<PlayerProps['navigation']>();
   const route = useRoute<PlayerProps['route'] | ForYouProps['route']>();
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const label = { color: colors.background, fontSize: 17 };
+  const [showOffers, setShowOffers] = useState(false);
+
+  const [attempt, setAttempt] = useState(0);
 
   // Show current price and verified progress.
   useEffect(() => {
-    if (!guest) getWallet().then(setWallet).catch(() => setError('Could not load balance.'));
-  }, [guest]);
+    if (guest) return;
+    let active = true;
+    setError('');
+
+    // Retry only the wallet read, never a purchase or an ad.
+    async function loadBalance() {
+      try {
+        const next = await getWallet();
+        if (!active) return;
+        setError('');
+        setWallet(next);
+      } catch {
+        if (!active) return;
+        setError('Could not load balance.');
+      }
+    }
+
+    void loadBalance();
+    return () => { active = false; };
+  }, [guest, attempt]);
 
   // Retry playback after confirmation.
   async function unlock(ad: boolean) {
@@ -35,10 +58,10 @@ export function UnlockEpisode({ number, guest, episodeId, retry }: Props) {
         const next = await watchAd(wallet, 'episode', episodeId);
         setWallet(next);
         if (!next.unlocks.includes(episodeId)) return;
-      } else await apiClient.post('/rewards/unlock', { episodeId });
+      } else onSpent(await unlockWithCoins(episodeId));
       retry();
     } catch (failure) {
-      setError(ad && failure instanceof Error ? failure.message : 'Unable to unlock. Refresh and try again.');
+      setError(ad && failure instanceof Error ? failure.message : 'Unable to unlock. Please try again.');
     } finally { setBusy(false); }
   }
 
@@ -52,29 +75,61 @@ export function UnlockEpisode({ number, guest, episodeId, retry }: Props) {
     navigation.getParent()?.navigate('Rewards', { showTasks: true });
   }
 
-  return <ScrollView nestedScrollEnabled style={{ flexGrow: 0, maxHeight: '80%', marginHorizontal: 16, borderRadius: 20, backgroundColor: colors.ink }} contentContainerStyle={{ padding: 18, gap: 12 }}>
-    <Text style={label}>{guest ? 'No free previews remaining. Sign in to keep watching.' : 'Unlock episode ' + number}</Text>
-    {!guest && !wallet && !error && <MintCoinLoader />}
-    {wallet && <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <MintCoin size={30} /><Text style={label}>{mintAmount(wallet.coins)}</Text>
-      </View>
-      {wallet.coins < wallet.price ? <Text style={label}>You need {mintAmount(wallet.price - wallet.coins)} more. Choose how to continue.</Text> :
-      <Button title={'Spend ' + mintAmount(wallet.price)} color={colors.primary}
-        disabled={busy || wallet.coins < wallet.price} onPress={() => unlock(false)} />}
-      <Button title={'Watch ad to unlock (' + wallet.watched.filter(id => id === episodeId).length + '/' + wallet.ads + ')'}
-        color={colors.primary} disabled={busy} onPress={() => unlock(true)} />
-      <Button title="Earn Mint Coins with tasks" color={colors.primary} disabled={busy} onPress={openTasks} />
-      <StoreOffers
-        wallet={wallet} text={colors.background} busy={busy} setBusy={setBusy}
+  const watched = wallet?.watched.filter(id => id === episodeId).length ?? 0;
+  return <View style={styles.screen}>
+    <View style={styles.center}>
+      {guest && <>
+        <Text style={styles.title}>Sign in to keep watching</Text>
+        <Button title="Sign in" color={colors.primary} disabled={busy}
+          onPress={() => navigation.getParent()?.navigate('Profile')} />
+      </>}
+      {!guest && !wallet && !error && <MintCoinLoader onVideo />}
+      {wallet && <>
+        <Text style={styles.title}>Unlock episode {number}</Text>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(true)}
+          style={({ pressed }) => [styles.watch, { opacity: pressed || busy ? 0.7 : 1 }]}>
+          <View style={styles.play} />
+          <Text style={styles.action}>Watch ad to unlock</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={openTasks}
+          style={({ pressed }) => [styles.tasks, { opacity: pressed || busy ? 0.7 : 1 }]}>
+          <MintCoin size={21} /><Text style={styles.action}>Earn coins with tasks</Text>
+        </Pressable>
+        {wallet.ads > 1 && <Text style={styles.note}>{watched} of {wallet.ads} ads watched</Text>}
+        {wallet.coins >= wallet.price &&
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(false)} style={styles.spend}>
+            <MintCoin size={22} /><Text style={styles.action}>Spend {mintAmount(wallet.price)}</Text>
+          </Pressable>}
+      </>}
+      {!wallet && !!error && <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)} style={styles.spend}>
+        <Text style={styles.action}>Try again</Text>
+      </Pressable>}
+      {!!error && <Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
+    </View>
+    {wallet && <UnlockOptions key={episodeId} busy={busy} open={showOffers} setOpen={setShowOffers}>
+      <Text style={[styles.note, { color: text }]}>Balance: {mintAmount(wallet.coins)}  |  Unlock: {mintAmount(wallet.price)}</Text>
+      <StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy}
         confirmed={next => {
+          setShowOffers(false);
           if (next.vipUntil) return retry();
           setWallet(next);
         }} />
-    </>}
-    {guest && <Button title="Sign in" color={colors.primary} disabled={busy}
-      onPress={() => navigation.getParent()?.navigate('Profile')} />}
-    {busy && <MintCoinLoader overlay />}
-    {!!error && <><Text style={label}>{error}</Text><Button title="Refresh" color={colors.primary} onPress={retry} /></>}
-  </ScrollView>;
+    </UnlockOptions>}
+    {busy && !showOffers && <MintCoinLoader overlay />}
+  </View>;
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, overflow: 'hidden', justifyContent: 'center' },
+  center: { alignItems: 'center', gap: 14, paddingHorizontal: 20 },
+  title: { color: colors.background, fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  watch: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.primary,
+    borderRadius: 32, minHeight: 60, paddingVertical: 14, paddingHorizontal: 28 },
+  play: { borderLeftWidth: 15, borderLeftColor: colors.background, borderTopWidth: 10, borderBottomWidth: 10,
+    borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+  action: { color: colors.background, fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  note: { color: colors.background, fontSize: 14, textAlign: 'center' },
+  tasks: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, minHeight: 48,
+    borderRadius: 24, borderColor: colors.background + '55', borderWidth: 1 },
+  spend: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44 },
+});

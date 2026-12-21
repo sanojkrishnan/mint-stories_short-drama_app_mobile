@@ -25,18 +25,18 @@ const Tabs = createBottomTabNavigator<Record<TabName, undefined>>();
 
 
 /** Draw each tab with the selected theme color. */
-function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: boolean): BottomTabNavigationOptions {
-  const buttonSize = playing ? 31 : 46;
-  const iconSize = playing ? 29 : 42;
+function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: boolean, surface: string): BottomTabNavigationOptions {
+  const buttonSize = 46;
+  const iconSize = 42;
   return {
     headerShown: false,
     tabBarActiveTintColor: colors.primary,
     tabBarLabelStyle: { fontWeight: '600', fontSize: 12 },
-    tabBarStyle: { elevation: 0, shadowOpacity: 0, borderTopWidth: playing ? 0 : 1 },
+    tabBarStyle: playing ? { display: 'none' } : { elevation: 0, shadowOpacity: 0, borderTopWidth: 1 },
     // Render a line icon for the current route.
     tabBarIcon: ({ color, size, focused }) => route.name === 'Rewards' ? (
       <View style={{ width: buttonSize, height: buttonSize, borderRadius: 23, alignItems: 'center', justifyContent: 'center',
-        transform: [{ translateY: playing ? 0 : -8 }], backgroundColor: focused ? colors.primary : colors.background,
+        transform: [{ translateY: -8 }], backgroundColor: focused ? colors.primary : surface,
         shadowColor: colors.ink, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.22, shadowRadius: 5, elevation: 5 }}>
         {vip !== undefined && (vip ? <VipCrown size={iconSize} /> : <MintCoin size={iconSize} />)}
       </View>
@@ -55,7 +55,7 @@ export function MainTabs() {
   const navigation = useNavigationContainerRef<ParamListBase>();
   const [playing, setPlaying] = useState(false);
 
-  // Keep the center icon below the seek track while the player owns the top border.
+  // Let the focused player own the bottom bar.
   function syncPlayer() {
     const name = navigation.getCurrentRoute()?.name;
     setPlaying(name === 'Player' || name === 'Browse');
@@ -71,7 +71,7 @@ export function MainTabs() {
   };
   return (
     <NavigationContainer ref={navigation} theme={theme} onReady={syncPlayer} onStateChange={syncPlayer}>
-      <Tabs.Navigator screenOptions={props => tabOptions(props, pass === undefined ? undefined : !!pass, playing)}>
+      <Tabs.Navigator screenOptions={props => tabOptions(props, pass === undefined ? undefined : !!pass, playing, palette.surface)}>
         <Tabs.Screen name="Home" component={HomeStack} />
         <Tabs.Screen name="ForYou" component={ForYouStack} options={{ title: 'For You', popToTopOnBlur: true }} />
         <Tabs.Screen name="Rewards" component={RewardsScreen} options={{

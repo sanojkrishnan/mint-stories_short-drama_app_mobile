@@ -77,5 +77,5 @@ export function useEpisodeWindow(dramaId: string, number: number, initial: Episo
   const available = new Map<number, Episode>();
   for (const episode of entries ?? initial) available.set(episode.episodeNumber, episode);
   for (const episode of blocks.get(neighbor) ?? []) available.set(episode.episodeNumber, episode);
-  return { first, available, loading: !entries, failed: failed === first, retry };
+  return { first, blocks, available, loading: !entries, failed: failed === first, retry };
 }

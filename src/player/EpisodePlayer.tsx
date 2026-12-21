@@ -1,6 +1,7 @@
 import { useVip } from '../services/VipMembership';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
-import { useNextSeries } from './useNextSeries';
+import { SeriesIntro } from './SeriesIntro';
+import { useNextSeries, type SeriesTarget } from './useNextSeries';
 import { UnlockEpisode } from './UnlockEpisode';
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
@@ -20,8 +21,10 @@ type EpisodeProps = {
   setSpeed: (speed: number) => void;
   vipExpiry: string;
   final: boolean;
+  publish?: (target?: SeriesTarget) => void;
+  introTitle?: string;
   automatic: boolean;
-  onCompleted?: () => void;
+  onStarted?: () => void;
   commenting: boolean;
   setCommenting: (open: boolean) => void;
   dramaId: string;
@@ -36,21 +39,36 @@ type EpisodeProps = {
 };
 
 // Keep the playback ID and measured progress across retries.
-export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, automatic, onCompleted, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
+export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, introTitle, automatic, onStarted, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
   coverUrl, synopsis, openEpisodes, setQualityControl }: EpisodeProps) {
   const { timer } = usePlayerControls();
-  const { update } = useVip();
-  // Only the initial request for an automatically selected episode can spend coins.
+  const { update, adjustCoins } = useVip();
+  const [openingTitle] = useState(introTitle);
+  const [spent, setSpent] = useState(0);
+  // Publish the confirmed debit without fetching the profile again.
+  function recordSpend(amount: number) {
+    setSpent(amount);
+    adjustCoins(-amount);
+  }
+  // Only the initial request after autoplay or a forward swipe can spend coins.
   const [autoUnlock] = useState(automatic);
   const [rendered, setRendered] = useState(false);
 
+  // Show the confirmed debit once the first frame is visible.
+  useEffect(() => {
+    if (!rendered || !spent) return;
+    const timeout = setTimeout(() => setSpent(0), 1500);
+    return () => clearTimeout(timeout);
+  }, [rendered, spent]);
+
   // Keep the poster visible through URL retrieval and decoder startup.
   function revealVideo() {
+    if (!rendered) onStarted?.();
     setRendered(true);
   }
 
   const episodeId = episode._id;
-  const continuation = useNextSeries(dramaId, final && rendered);
+  const continuation = useNextSeries(dramaId, final && rendered, publish);
   const [banner, setBanner] = useState(false);
   const [choosingQuality, setChoosingQuality] = useState(false);
   const wantsPlayback = useRef(true);
@@ -73,7 +91,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, automatic, on
     // Ignore stale responses when navigation or a retry cancels the request.
     async function loadPlayback() {
       try {
-        const result = await getPlayback(episodeId, controller.signal, playbackId.current, autoUnlock && attempt === 0);
+        const result = await getPlayback(episodeId, controller.signal, playbackId.current, autoUnlock && attempt === 0, recordSpend);
         if (controller.signal.aborted) return;
         if (result.vipUntil) update(result);
         playbackId.current = result.playbackId;
@@ -110,11 +128,10 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, automatic, on
     return () => clearTimeout(expiry);
   }, [source?.vipUntil, timer]);
 
-  // Apply a confirmed VIP purchase immediately, preserving the active decoder.
+  // Refresh the signed adaptive playlist after a pass activates during playback.
   useEffect(() => {
     if (!vipExpiry || Date.parse(vipExpiry) <= Date.now()) return;
-    if (failure === 'UNLOCK_REQUIRED') retry();
-    setSource(previous => previous ? { ...previous, vipUntil: vipExpiry, allowBanner: false } : previous);
+    if (failure === 'UNLOCK_REQUIRED' || (source && !source.vipUntil)) retry();
   }, [vipExpiry]);
 
   // Replace the failed native player and request a newly signed playlist.
@@ -144,11 +161,11 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, automatic, on
     setControl={setQualityControl} setVisible={setChoosingQuality} reload={retry} />;
 
   if (failure === 'GUEST_LIMIT' || failure === 'UNLOCK_REQUIRED') {
-    return <EpisodeTransition ready><View style={styles.overlay}><UnlockEpisode number={episode.episodeNumber} guest={failure === 'GUEST_LIMIT'} episodeId={episodeId} retry={retry} /></View></EpisodeTransition>;
+    return <EpisodeTransition ready><View style={styles.unlockOverlay}><UnlockEpisode onSpent={recordSpend} number={episode.episodeNumber} guest={failure === 'GUEST_LIMIT'} episodeId={episodeId} retry={retry} /></View></EpisodeTransition>;
   }
   if (failure === 'PREVIOUS_EPISODE_REQUIRED') {
     return <EpisodeTransition ready><View style={[styles.center, styles.overlay]}>
-      <Text style={styles.label}>Finish episode {episode.episodeNumber - 1} first.</Text>
+      <Text style={styles.label}>Start episode {episode.episodeNumber - 1} first.</Text>
       <Pressable accessibilityRole="button" onPress={openEpisodes} style={styles.button}>
         <Text style={styles.label}>Choose episode</Text>
       </Pressable>
@@ -169,21 +186,27 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, automatic, on
   return <>
     {source && <EpisodeTransition ready={rendered}><VideoSurface rendered={rendered} speed={speed} onFirstFrame={revealVideo} synopsis={synopsis}
       title={episode.title?.trim() || 'Episode ' + episode.episodeNumber}
-      source={source} session={{ progress, onCompleted, dramaId, episodeNumber, playbackId: source.playbackId }} onError={showPlaybackError}
+      source={source} session={{ progress, dramaId, episodeNumber, playbackId: source.playbackId }} onError={showPlaybackError}
       next={final ? continuation.continueSeries : next} replay={replay} setBanner={setBanner} wantsPlayback={wantsPlayback} suspended={suspended || commenting || choosingQuality} /></EpisodeTransition>}
     {!rendered && <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Show controls" onPress={timer.reveal}>
       <VideoLoader />
     </Pressable>}
     {qualityMenu}
+    {openingTitle && <SeriesIntro title={openingTitle} loading={!rendered} />}
+    {rendered && spent > 0 && <Text pointerEvents="none" accessibilityLiveRegion="polite"
+      style={[styles.label, styles.debit]}>{'-' + spent + ' coins'}</Text>}
     {!!continuation.message && <Text pointerEvents="none" style={[styles.label, { position: 'absolute',
       top: '30%', left: 24, right: 64 }]}>{continuation.message}</Text>}
-    <ControlLayer><EpisodeActions coverUrl={coverUrl} synopsis={synopsis} banner={banner} thumbnailUrl={episode.thumbnailUrl} openEpisodes={openEpisodes} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
+    <ControlLayer><EpisodeActions started={rendered} coverUrl={coverUrl} synopsis={synopsis} banner={banner} thumbnailUrl={episode.thumbnailUrl} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
       commenting={commenting} setCommenting={setCommenting} /></ControlLayer>
   </>;
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'center', backgroundColor: colors.ink + 'D9' },
+  debit: { position: 'absolute', bottom: '22%', alignSelf: 'center', backgroundColor: colors.ink + 'D9',
+    borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, overflow: 'hidden' },
+  unlockOverlay: { flex: 1, backgroundColor: colors.playerBlack + 'A6' },
+  overlay: { flex: 1, justifyContent: 'center', backgroundColor: colors.playerBlack },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18, padding: 24 },
   button: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 24, backgroundColor: colors.primary },
   label: { color: colors.background, fontSize: 16, fontWeight: '700', textAlign: 'center',

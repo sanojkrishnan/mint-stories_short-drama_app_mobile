@@ -1,3 +1,5 @@
+import { MintCoin } from '../theme/MintCoin';
+import Svg, { Path } from 'react-native-svg';
 import { Spinner } from '../loading/Spinner';
 ﻿import { useLayoutEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -6,20 +8,34 @@ import { setSeriesQuality, type Playback } from '../services/playback';
 import { colors } from '../theme/colors';
 import { usePalette } from '../theme/ThemeProvider';
 
-export type QualityControl = { open: () => void };
+type Setting = 'speed' | 'quality';
+export type QualityControl = { open: (setting: Setting) => void; quality: string };
 
-// Keep the hit area above the swipe list and clear of system insets.
-export function QualityButton({ control }: { control: QualityControl }) {
+// Reserve the tab bar height even as the next episode loads.
+export function PlaybackBar({ speed, control, buyCoins }: { speed: number; control?: QualityControl; buyCoins?: () => void }) {
   const insets = useSafeAreaInsets();
+  const quality = control?.quality === 'auto' ? 'Auto' : control?.quality;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Playback speed and video quality" onPress={control.open}
-      hitSlop={8} style={[styles.trigger, { top: insets.top, right: insets.right }]}>
-      <View pointerEvents="none" style={styles.dots}>
-        <View style={styles.dot} />
-        <View style={styles.dot} />
-        <View style={styles.dot} />
-      </View>
-    </Pressable>
+    <View style={{ paddingBottom: insets.bottom, paddingLeft: insets.left + 4, paddingRight: insets.right + 8, flexDirection: 'row',
+      alignItems: 'center', backgroundColor: colors.playerBlack }}>
+      <Pressable accessibilityRole="button" disabled={!control} style={styles.trigger}
+        onPress={() => control?.open('speed')}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>Speed  {speed}×</Text>
+      </Pressable>
+      <View style={{ width: 1, height: 16, backgroundColor: colors.ink }} />
+      <Pressable accessibilityRole="button" disabled={!control} style={styles.trigger}
+        onPress={() => control?.open('quality')}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>Quality  {quality ?? '—'}</Text>
+      </Pressable>
+      {buyCoins && <Pressable accessibilityRole="button" accessibilityLabel="Buy Mint Coins" disabled={!control} onPress={buyCoins}
+        style={{ marginLeft: 'auto', minHeight: 49, justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8,
+          paddingVertical: 6, borderRadius: 16, backgroundColor: colors.coinGold }}>
+          <MintCoin size={19} />
+          <Text style={{ color: colors.ink, fontWeight: '800', fontSize: 13 }}>Buy Coins</Text>
+        </View>
+      </Pressable>}
+    </View>
   );
 }
 
@@ -38,22 +54,25 @@ type Props = {
 export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVisible, reload, setControl }: Props) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  const [setting, setSetting] = useState<Setting>('speed');
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const fallback = source.preferred !== source.quality;
+  const vip = !!source.vipUntil && Date.parse(source.vipUntil) > Date.now();
 
   // Attach only the active episode's menu to the fixed player button.
   useLayoutEffect(() => {
     // Discard any previous save error before opening.
-    function open() {
+    function open(next: Setting) {
+      setSetting(next);
       setFailed(false);
       setVisible(true);
     }
-    setControl({ open });
+    setControl({ open, quality: source.quality });
     // Release the old menu when swiping or replacing the signed URL.
     return () => setControl(undefined);
-  }, [setControl, setVisible]);
+  }, [setControl, setVisible, source.quality]);
 
   // Prevent a swipe to the next episode before the server confirms the setting.
   function close() {
@@ -82,17 +101,28 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
   // Show the effective mode and explain temporary automatic playback.
   function renderOption(quality: string) {
     const selected = source.quality === quality;
+    const premium = quality === '1080p';
+    const missing = premium && !source.qualities.includes(quality);
+    const locked = premium && !vip;
+    const disabled = saving || locked || missing;
     // Submit only the tapped rendition.
     function select() {
       void choose(quality);
     }
     return (
-      <Pressable key={quality} accessibilityRole="radio" accessibilityState={{ checked: selected }}
-        disabled={saving} onPress={select} style={styles.option}>
-        <Text style={[styles.label, { color: palette.text }]}>
+      <Pressable key={quality} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled }}
+        disabled={disabled} onPress={select} style={[styles.option, premium && styles.premium]}>
+        <Text style={[styles.label, { color: premium ? palette.goldText : palette.text }]}>
           {quality === 'auto' ? 'Auto · Adjust to connection' : quality}
         </Text>
-        {selected && <Text style={styles.check}>✓</Text>}
+        {premium && <View style={styles.tag}>
+          {locked && <Svg width={15} height={15} viewBox="0 0 24 24">
+            <Path d="M5 10H19V21H5Z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3" stroke={colors.ink}
+              strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </Svg>}
+          <Text style={{ color: colors.ink, fontSize: 12, fontWeight: '900' }}>VIP ONLY</Text>
+        </View>}
+        {selected && <Text style={[styles.check, premium && { color: palette.goldText }]}>✓</Text>}
       </Pressable>
     );
   }
@@ -103,14 +133,14 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
         <Pressable accessibilityLabel="Dismiss playback settings" style={styles.backdrop} onPress={close} />
         <View style={[styles.panel, { backgroundColor: palette.surface, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.option}>
-            <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Playback speed</Text>
+            <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{setting === 'speed' ? 'Playback speed' : 'Video quality'}</Text>
             {saving ? <Spinner color={colors.primary} /> :
               <Pressable accessibilityRole="button" hitSlop={10} onPress={close}>
                 <Text style={[styles.label, { color: palette.text }]}>Close</Text>
               </Pressable>}
           </View>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {setting === 'speed' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(rate =>
               <Pressable key={rate} accessibilityRole="radio" accessibilityState={{ checked: speed === rate }}
                 disabled={saving} onPress={() => { setSpeed(rate); close(); }}
@@ -121,8 +151,7 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
                   {rate === 1 ? 'Normal' : rate + '\u00d7'}
                 </Text>
               </Pressable>)}
-          </View>
-          <Text accessibilityRole="header" style={[styles.heading, { color: palette.text, marginTop: 12 }]}>Video quality</Text>
+          </View> : <>
           <Text style={{ color: palette.text }}>Applies to all episodes of this series for your account.</Text>
           {fallback && <Text style={{ color: palette.text }}>
             {source.preferred} is unavailable here. Auto is active for this episode.
@@ -130,7 +159,11 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
           {failed && <Text accessibilityRole="alert" style={{ color: palette.text }}>
             Could not save quality. Select an option to retry.
           </Text>}
-          {['auto', ...source.qualities].map(renderOption)}
+          {['auto', ...source.qualities.filter(name => name !== '1080p'), '1080p'].map(renderOption)}
+          {!source.qualities.includes('1080p') && <Text style={{ color: palette.text }}>
+            This episode has no 1080p version.
+          </Text>}
+          </>}
           </ScrollView>
         </View>
       </Modal>
@@ -139,13 +172,15 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
 }
 
 const styles = StyleSheet.create({
-  trigger: { position: 'absolute', width: 68, height: 56, zIndex: 2, alignItems: 'center', justifyContent: 'center' },
-  dots: { flexDirection: 'row', gap: 4 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.background,
-    borderColor: colors.ink, borderWidth: StyleSheet.hairlineWidth },
+  trigger: { minHeight: 49, paddingHorizontal: 9, flexShrink: 1, justifyContent: 'center' },
+  value: { color: colors.background, fontSize: 14, fontWeight: '600' },
   backdrop: { flex: 1 },
   panel: { maxHeight: '80%', padding: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, gap: 10 },
   option: { minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  premium: { borderWidth: 1, borderColor: colors.coinGold,
+    paddingHorizontal: 14, borderRadius: 14, gap: 10 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 'auto',
+    backgroundColor: colors.coinGold, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
   heading: { fontSize: 20, fontWeight: '800' },
   label: { fontSize: 16, fontWeight: '600' },
   check: { color: colors.primary, fontSize: 22, fontWeight: '800' },

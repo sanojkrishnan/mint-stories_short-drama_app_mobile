@@ -1,4 +1,5 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useOpenSeries } from '../player/useOpenSeries';
+import { VideoLoader } from '../loading/VideoLoader';
 import { waitForViews } from '../services/progress';
 import Svg, { Path } from 'react-native-svg';
 import { useReleaseAlerts } from './useReleaseAlerts';
@@ -7,7 +8,7 @@ import { ScreenHeader } from '../screens/ScreenHeader';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getHome, type Channel, type HomeData, type Story } from '../services/home';
+import { getHome, type Channel, type HomeData } from '../services/home';
 import { colors } from '../theme/colors';
 import { HomeSkeleton } from '../loading/HomeSkeleton';
 import { HomeNotice } from './HomeStates';
@@ -17,7 +18,6 @@ import type { HomeProps } from '../navigation/HomeStack';
 /** Load the catalogue and keep the previous results visible during refresh. */
 export function HomeScreen({ navigation }: HomeProps) {
   useReleaseAlerts(navigation);
-  const focused = useIsFocused();
   const styles = useStyles();
   const palette = usePalette();
   const [revision, setRevision] = useState(0);
@@ -51,17 +51,14 @@ export function HomeScreen({ navigation }: HomeProps) {
     }
   }
 
-  // Refresh series counts on return from playback.
+  // Retain the catalogue until the viewer pulls to refresh.
   useEffect(() => {
-    if (focused) void reload();
+    void reload();
     // Stop all catalogue and history lookups.
     return () => request.current?.abort();
-  }, [focused]);
+  }, []);
 
-  /** Navigate with the selected title, regardless of its source row. */
-  function openDrama(story: Story) {
-    navigation.navigate('Drama', { dramaId: story._id });
-  }
+  const { opening, openDrama } = useOpenSeries(navigation);
 
   /** Jump to the measured section without fetching another page. */
   function renderChip(channel: Channel) {
@@ -126,6 +123,7 @@ export function HomeScreen({ navigation }: HomeProps) {
           <HomeNotice empty message="No stories yet. Check back soon." retry={reload} />
         )}
       </ScrollView>
+      {opening && <VideoLoader />}
     </SafeAreaView>
   );
 }

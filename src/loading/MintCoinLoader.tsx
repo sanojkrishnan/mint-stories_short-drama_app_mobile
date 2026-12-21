@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { MintCoin } from '../theme/MintCoin';
 import { colors } from '../theme/colors';
+import { createThemeStyles } from '../theme/ThemeProvider';
 
 const COIN = 68;
 const FLIP_MS = 1500;
 const REST_MS = 350;
 
 // One slow, weighted coin flip with a short rest, all on the native thread.
-export function MintCoinLoader({ overlay = false }: { overlay?: boolean }) {
+export function MintCoinLoader({ overlay = false, onVideo = false }: { overlay?: boolean; onVideo?: boolean }) {
+  const styles = useStyles();
   const phase = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -56,14 +58,14 @@ export function MintCoinLoader({ overlay = false }: { overlay?: boolean }) {
         <MintCoin size={COIN} />
       </Animated.View>
       <Animated.View style={[styles.shadow, { opacity: shadowOpacity, transform: [{ scaleX: shadowScale }] }]} />
-      <Animated.Text style={[styles.label, { opacity: labelOpacity }]}>Loading rewards</Animated.Text>
+      <Animated.Text style={[styles.label, onVideo && { color: colors.coinGold }, { opacity: labelOpacity }]}>Loading rewards</Animated.Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemeStyles(palette => StyleSheet.create({
   center: { justifyContent: 'center', alignItems: 'center', padding: 24 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.darkSurface + 'EB', zIndex: 10 },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: palette.surface + 'EB', zIndex: 10 },
   shadow: {
     width: COIN * 0.6,
     height: 8,
@@ -73,10 +75,10 @@ const styles = StyleSheet.create({
   },
   label: {
     marginTop: 18,
-    color: colors.coinGold,
+    color: palette.goldText,
     fontWeight: '600',
     fontSize: 12,
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
-});
+}));

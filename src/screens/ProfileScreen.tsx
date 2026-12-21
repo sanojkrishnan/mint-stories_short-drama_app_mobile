@@ -1,33 +1,33 @@
-import { useVip, type Membership } from '../services/VipMembership';
+import { NotificationButton } from './NotificationButton';
+import { useVip } from '../services/VipMembership';
 import { VipCrown } from './VipPlans';
 import { FieldNotice } from './ProfileFields';
 import { ProfileAction } from './ProfileAction';
 import { ProfileShortcuts } from './ProfileShortcuts';
 import { DeleteAccount } from './DeleteAccount';
 import { ProfileSupport } from './ProfileSupport';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CountrySelector, defaultCountry } from './CountrySelector';
 import { googleAvailability, startGoogleSignIn } from '../services/googleSignIn';
 import { MintCoin } from '../theme/MintCoin';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/min';
 import { useIsFocused } from '@react-navigation/native';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
-import { apiClient, type ApiResponse } from '../services/apiClient';
+import { apiClient } from '../services/apiClient';
 import { PasswordPanel } from './PasswordPanel';
 import { ScreenHeader } from './ScreenHeader';
 import { usePalette } from '../theme/ThemeProvider';
 import { colors } from '../theme/colors';
 
-type Profile = Membership & { hasPassword?: boolean; googleWebClientId?: string | null; type: 'guest' | 'registered'; email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string };
 
 // Verify guest contact details and display the signed-in profile.
 export function ProfileScreen() {
   const focused = useIsFocused();
-  const { pass, update } = useVip();
+  const { pass, profile, refresh } = useVip();
   const { text, surface } = usePalette();
-  const [profile, setProfile] = useState<Profile>();
+  const [refreshing, setRefreshing] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [passwordMode, setPasswordMode] = useState(true);
   const [phoneMode, setPhoneMode] = useState(true);
@@ -39,13 +39,6 @@ export function ProfileScreen() {
   const [googleError, setGoogleError] = useState('');
   const [message, setMessage] = useState('');
   const field = { color: text, borderColor: text + '26', backgroundColor: text + '06', fontSize: 16, minHeight: 52, borderWidth: 1, padding: 14, borderRadius: 12 };
-
-  // Keep the account and earnings up to date after playback.
-  async function refresh() {
-    const current = (await apiClient.get<ApiResponse<Profile>>('/me')).data.data;
-    update(current);
-    setProfile(current);
-  }
 
   // Serialize actions and present delivery or verification errors inline.
   async function run(action: () => Promise<void>) {
@@ -60,8 +53,12 @@ export function ProfileScreen() {
     } finally { setBusy(false); }
   }
 
-  // Reload when the viewer switches tabs.
-  useEffect(() => { if (focused) void run(refresh); }, [focused]);
+  // Only pull to refresh or account actions should request a new snapshot.
+  async function pullProfile() {
+    if (busy) return;
+    setRefreshing(true);
+    try { await run(refresh); } finally { setRefreshing(false); }
+  }
 
   // Normalize identifiers consistently for code and password sign-in.
   function destination() {
@@ -121,8 +118,8 @@ export function ProfileScreen() {
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: surface }}
     behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
-    <ScreenHeader title="Profile" balance={profile?.coins ?? null} />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 16, gap: 16 }}>
+    <ScreenHeader title="Profile" balance={profile?.coins ?? null}><NotificationButton /></ScreenHeader>
+    <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullProfile} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 16, gap: 16 }}>
       {profile?.type === 'registered' && <View style={{ backgroundColor: colors.primary + '14', padding: 24,
         borderRadius: 24, gap: 8, alignItems: 'center' }}>
         <View>
@@ -187,10 +184,10 @@ export function ProfileScreen() {
           </>}
         </>}
       </>}
-      {!profile && <Pressable disabled={busy} onPress={() => run(refresh)}>
-        <Text style={label}>{busy ? 'Loading profile...' : message + ' Tap to retry.'}</Text>
+      {!profile && <Pressable disabled={busy || pass === undefined} onPress={() => run(refresh)}>
+        <Text style={label}>{busy || pass === undefined ? 'Loading profile...' : message + ' Tap to retry.'}</Text>
       </Pressable>}
-      <ProfileSupport onSubmitted={() => run(refresh)} />
+      <ProfileSupport />
       {focused && profile?.type === 'registered' && <DeleteAccount />}
     </ScrollView>
     </SafeAreaView>

@@ -3,11 +3,13 @@ import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PlayerVip } from '../player/PlayerVip';
 import { colors } from '../theme/colors';
+import { createThemeStyles } from '../theme/ThemeProvider';
 import { MintCoin } from '../theme/MintCoin';
 import { VipBadge } from './VipPlans';
 
 // Keep the existing VIP selector and Rewards tab accessible from either account state.
 export function ProfileShortcuts() {
+  const styles = useStyles();
   const navigation = useNavigation<NavigationProp<{ Rewards: { showTasks: boolean } }>>();
   const [visible, setVisible] = useState(false);
 
@@ -31,12 +33,12 @@ export function ProfileShortcuts() {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemeStyles(palette => StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
   button: { flexGrow: 1, flexBasis: 128, minHeight: 56, padding: 10, borderRadius: 16,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  vip: { backgroundColor: colors.darkSurface, borderWidth: 1, borderColor: colors.coinGold },
-  rewards: { backgroundColor: colors.coinHighlight, borderWidth: 1, borderColor: colors.coinGold },
-  label: { color: colors.ink, fontWeight: '800', fontSize: 16, flexShrink: 1 },
+  vip: { backgroundColor: palette.surface, borderWidth: 1, borderColor: colors.coinGold },
+  rewards: { backgroundColor: palette.dark ? palette.panel : colors.coinHighlight, borderWidth: 1, borderColor: colors.coinGold },
+  label: { color: palette.text, fontWeight: '800', fontSize: 16, flexShrink: 1 },
   pressed: { opacity: 0.7 },
-});
+}));

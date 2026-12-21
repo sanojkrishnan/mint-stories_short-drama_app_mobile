@@ -3,7 +3,6 @@ import { createThemeStyles } from '../theme/ThemeProvider';
 import { usePagedList } from '../catalogue/usePagedList';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { useIsFocused } from '@react-navigation/native';
 import { Pressable, FlatList, StyleSheet, Text, View } from 'react-native';
 import type { DramaProps } from '../navigation/HomeStack';
 import { getDramaDetail, getEpisodePage, type DramaDetail, type Episode } from '../services/drama';
@@ -14,14 +13,12 @@ import { DramaSummary } from './DramaSummary';
 export function DramaScreen({ route, navigation }: DramaProps) {
   const styles = useStyles();
   const { dramaId } = route.params;
-  const focused = useIsFocused();
   const [detail, setDetail] = useState<DramaDetail>();
   const [error, setError] = useState<'missing' | 'failed'>();
   const [attempt, setAttempt] = useState(0);
 
   // Reload the complete detail model when the selection or retry count changes.
   useEffect(() => {
-    if (!focused) return;
     const controller = new AbortController();
     setDetail(undefined);
     setError(undefined);
@@ -42,13 +39,13 @@ export function DramaScreen({ route, navigation }: DramaProps) {
     void load();
     // Cancel outstanding profile and episode requests on navigation.
     return () => controller.abort();
-  }, [dramaId, attempt, focused]);
+  }, [dramaId, attempt]);
 
   // Pass only the initial catalogue prefix and selected episode to the player.
   function play(episode: Episode) {
     if (!detail?.eligible.includes(episode.episodeNumber)) return;
     navigation.navigate('Player', {
-      dramaId, eligible: detail.eligible, seriesTitle: detail.drama.title, episodes: detail.episodes, coverUrl: detail.drama.coverUrl, synopsis: detail.drama.synopsis,
+      dramaId, eligible: detail.eligible, requiresUnlock: detail.requiresUnlock, seriesTitle: detail.drama.title, featuredCoverUrl: detail.drama.featuredCoverUrl, episodes: detail.episodes, coverUrl: detail.drama.coverUrl, synopsis: detail.drama.synopsis,
       total: detail.lastReady, episodeNumber: episode.episodeNumber,
       positionSeconds: detail.current?._id === episode._id ? detail.positionSeconds : 0,
     });
@@ -93,6 +90,7 @@ function EpisodeList({ detail, play }: { detail: DramaDetail; play: (episode: Ep
   // Render the selected episode and its access state.
   function renderEpisode({ item }: { item: Episode }) {
     const locked = !detail.eligible.includes(item.episodeNumber);
+    const pending = detail.requiresUnlock.includes(item.episodeNumber);
     const selected = detail.current?._id === item._id;
     // Open the chosen episode.
     function choose() {
@@ -100,9 +98,9 @@ function EpisodeList({ detail, play }: { detail: DramaDetail; play: (episode: Ep
     }
     return (
       <Pressable accessibilityRole="button" disabled={locked} accessibilityState={{ selected, disabled: locked }} onPress={choose}
-        accessibilityLabel={'Episode ' + item.episodeNumber + (locked ? ', locked' : '')}
-        style={[styles.tile, locked && styles.locked, selected && styles.selected]}>
-        <Text style={[styles.number, selected && styles.light]}>{item.episodeNumber}</Text>
+        accessibilityLabel={'Episode ' + item.episodeNumber + (locked ? ', locked' : pending ? ', coins or ad required' : '')}
+        style={[styles.tile, locked && styles.locked, selected && styles.selected, pending && styles.pendingTile]}>
+        <Text style={[styles.number, selected && styles.light, pending && styles.pendingNumber]}>{item.episodeNumber}</Text>
         {locked && <Text style={styles.lockLabel}>Locked</Text>}
       </Pressable>
     );
@@ -148,6 +146,8 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   tile: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3,
     flex: 1, maxWidth: '24%', minHeight: 48, padding: 6, borderWidth: 1, borderColor: colors.primary, borderRadius: 12 },
   locked: { opacity: 0.55, flexDirection: 'column', borderColor: palette.text },
+  pendingTile: { borderColor: palette.unavailable, backgroundColor: palette.unavailable + '10' },
+  pendingNumber: { color: palette.unavailable },
   lockLabel: { color: palette.text, fontSize: 11 },
   selected: { backgroundColor: colors.primary },
   number: { color: palette.text, fontSize: 16, fontWeight: '600' },

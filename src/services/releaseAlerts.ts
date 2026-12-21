@@ -1,3 +1,4 @@
+import { openNotification } from './notifications';
 import { isRunningInExpoGo } from 'expo';
 import { deviceKey, lastRead } from './accountStorage';
 import Constants from 'expo-constants';
@@ -22,7 +23,7 @@ async function checkReleases(notifications: typeof import('expo-notifications'))
       content: {
         title: latest.episodeNumber ? 'New episode' : 'New series',
         body: latest.title + (latest.episodeNumber ? ' - Episode ' + latest.episodeNumber : ''),
-        data: { dramaId: latest.dramaId },
+        data: { dramaId: latest.dramaId, releaseId: latest.id },
       },
       trigger: Platform.OS === 'android' ? { channelId: 'releases' } : null,
     });
@@ -70,6 +71,12 @@ export async function listenForAlerts(open: (dramaId: string) => void) {
   function respond(response: NotificationResponse | null) {
     const id = response?.notification.request.content.data?.dramaId;
     if (typeof id === 'string' && /^[a-f0-9]{24}$/.test(id)) {
+      const releaseId = response?.notification.request.content.data?.releaseId;
+      if (typeof releaseId === 'string' && /^[a-f0-9]{24}$/.test(releaseId)) {
+        void openNotification(releaseId).catch(() => {
+          if (__DEV__) console.warn('Could not mark notification as opened.');
+        });
+      }
       notifications.clearLastNotificationResponse();
       open(id);
     }

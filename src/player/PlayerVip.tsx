@@ -7,11 +7,13 @@ import { getVipOffers } from '../services/rewards';
 import { StoreOffers } from '../screens/StoreOffers';
 import { VipPlans } from '../screens/VipPlans';
 import { colors } from '../theme/colors';
+import { usePalette } from '../theme/ThemeProvider';
 
-type Props = { close: () => void; activate?: (expiry: string) => void; onProfile?: boolean };
+type Props = { coinsOnly?: boolean; close: () => void; activate?: (expiry: string) => void; onProfile?: boolean };
 
 // Read the latest entitlement every time the player opens the pass selector.
-export function PlayerVip({ close, activate, onProfile }: Props) {
+export function PlayerVip({ coinsOnly = false, close, activate, onProfile }: Props) {
+  const { surface, goldText, goldDetail } = usePalette();
   const navigation = useNavigation();
   const { update } = useVip();
   const [offers, setOffers] = useState<Awaited<ReturnType<typeof getVipOffers>>>();
@@ -49,15 +51,15 @@ export function PlayerVip({ close, activate, onProfile }: Props) {
     <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.darkSurface + 'B3' }}>
       <Pressable accessible={false} onPress={dismiss} style={{ position: 'absolute', inset: 0 }} />
       <ScrollView style={{ flexGrow: 0, maxHeight: '85%', marginHorizontal: 16, borderRadius: 22,
-        backgroundColor: colors.darkSurface }} contentContainerStyle={{ padding: 12, gap: 10 }}>
+        backgroundColor: surface }} contentContainerStyle={{ padding: 12, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: colors.coinGold, fontSize: 22, fontWeight: '900' }}>VIP access</Text>
+          <Text style={{ color: goldText, fontSize: 22, fontWeight: '900' }}>{coinsOnly ? 'Mint Coins' : 'VIP access'}</Text>
           <Pressable accessibilityRole="button" disabled={busy} onPress={dismiss} style={{ padding: 14 }}>
-            <Text style={{ color: colors.coinHighlight }}>Close</Text>
+            <Text style={{ color: goldDetail }}>Close</Text>
           </Pressable>
         </View>
         {offers ? 'userId' in offers
-          ? <StoreOffers vipOnly wallet={offers} busy={busy} setBusy={setBusy} text={colors.coinHighlight}
+          ? <StoreOffers coinsOnly={coinsOnly} vipOnly={!coinsOnly} wallet={offers} busy={busy} setBusy={setBusy} text={goldDetail}
               confirmed={wallet => {
                 setOffers(wallet);
                 if (wallet.vipUntil) {
@@ -65,9 +67,13 @@ export function PlayerVip({ close, activate, onProfile }: Props) {
                   close();
                 }
               }} />
+          : coinsOnly ? <Pressable accessibilityRole="button" onPress={signIn}
+              style={{ backgroundColor: colors.coinGold, padding: 14, borderRadius: 14 }}>
+              <Text style={{ color: colors.ink, fontWeight: '800', textAlign: 'center' }}>Sign in to buy Mint Coins</Text>
+            </Pressable>
           : <VipPlans products={offers.products} guest select={signIn} />
           : failed ? <Pressable accessibilityRole="button" onPress={() => setAttempt(attempt + 1)}>
-            <Text style={{ color: colors.coinGold, padding: 16 }}>Could not load VIP plans. Tap to retry.</Text>
+            <Text style={{ color: goldText, padding: 16 }}>Could not load {coinsOnly ? 'coin packs' : 'VIP plans'}. Tap to retry.</Text>
           </Pressable> : <MintCoinLoader />}
       </ScrollView>
       {busy && <MintCoinLoader overlay />}

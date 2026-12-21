@@ -1,7 +1,7 @@
-import Constants from 'expo-constants';
+import { GooglePlayRating } from './GooglePlayRating';
 import { useVip } from '../services/VipMembership';
 import { useState } from 'react';
-import { Alert, Linking, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { apiClient, type ApiResponse } from '../services/apiClient';
 import { colors } from '../theme/colors';
@@ -15,8 +15,8 @@ const options = {
 type Kind = keyof typeof options;
 
 // Keep both forms separate from account and password fields.
-export function ProfileSupport({ reward, onSubmitted }: { reward?: number; onSubmitted?: () => void } = {}) {
-  const { pass } = useVip();
+export function ProfileSupport() {
+  const { pass, adjustCoins } = useVip();
   const { surface, text } = usePalette();
   const [kind, setKind] = useState<Kind>();
   const [email, setEmail] = useState('');
@@ -45,19 +45,12 @@ export function ProfileSupport({ reward, onSubmitted }: { reward?: number; onSub
       const response = await apiClient.post<ApiResponse<{ coinsAwarded: number }>>('/support', { kind, message: message.trim(), replyEmail: contact ? email.trim() : undefined });
       close();
       const earned = response.data.data?.coinsAwarded;
-      onSubmitted?.();
+      if (earned) adjustCoins(earned);
       Alert.alert(contact ? 'Message sent' : 'Thank you for your feedback!',
         earned && !pass ? 'You earned ' + earned + ' Mint Coins.' : undefined);
     } catch {
       setError('Could not send your message. Check your details and try again.');
     } finally { setBusy(false); }
-  }
-
-  // The optional public review link never submits a reward claim.
-  function rateApp() {
-    const packageName = Constants.expoConfig?.android?.package ?? 'com.voxmint.mintstories';
-    Linking.openURL('https://play.google.com/store/apps/details?id=' + encodeURIComponent(packageName))
-      .catch(() => Alert.alert('Could not open Google Play.'));
   }
 
   // Give each support option a full-width touch target.
@@ -67,17 +60,15 @@ export function ProfileSupport({ reward, onSubmitted }: { reward?: number; onSub
       <Svg width={22} height={22} viewBox="0 0 24 24">
         <Path d={options[value].path} stroke={colors.primary} strokeWidth={2} strokeLinejoin="round" fill="none" />
       </Svg>
-      <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: text }}>{reward ? 'Send private feedback (+' + reward + ' Mint Coins)' : options[value].title}</Text>
+      <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: text }}>{options[value].title}</Text>
       <Text style={{ color: text, fontSize: 22 }}>{'\u203a'}</Text>
     </Pressable>;
   }
 
   return <View style={{ borderRadius: 18, backgroundColor: colors.primary + '12' }}>
-    {!reward && row('contact')}
+    {row('contact')}
     {row('feedback')}
-    {!reward && Platform.OS === 'android' && <Pressable accessibilityRole="link" onPress={rateApp} style={{ padding: 16 }}>
-      <Text style={{ color: text, fontSize: 16, fontWeight: '600' }}>Rate Mint Stories on Google Play</Text>
-    </Pressable>}
+    <GooglePlayRating />
     {kind && <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) close(); }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: colors.ink + 'AA' }}>

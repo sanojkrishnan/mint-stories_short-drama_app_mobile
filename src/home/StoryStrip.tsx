@@ -32,6 +32,7 @@ export function StoryStrip({ stories, title, open, rowId, more }: Props) {
   const [page, setPage] = useState(0);
   const list = useRef<FlatList<Story[]>>(null);
   const focused = useIsFocused();
+  const scrolled = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [measuredWidth, setMeasuredWidth] = useState(width);
   const columns = 3;
@@ -78,7 +79,12 @@ export function StoryStrip({ stories, title, open, rowId, more }: Props) {
           onTouchEnd={title ? undefined : () => setDragging(false)}
           onTouchCancel={title ? undefined : () => setDragging(false)}
           showsHorizontalScrollIndicator={false} data={pages} initialNumToRender={2} windowSize={3}
-          onEndReached={row.loadMore} onEndReachedThreshold={0.6}
+          onScrollBeginDrag={() => { scrolled.current = true; }}
+          onEndReached={() => {
+            if (!scrolled.current) return;
+            scrolled.current = false;
+            row.loadMore();
+          }} onEndReachedThreshold={0.6}
           ListFooterComponent={row.phase === 'loading' ? <Spinner color={colors.primary} /> :
             row.phase === 'failed' ? <Pressable accessibilityRole="button" onPress={row.retry}>
               <Text style={styles.empty}>Retry</Text>

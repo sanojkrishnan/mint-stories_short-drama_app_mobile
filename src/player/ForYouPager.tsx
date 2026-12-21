@@ -8,6 +8,7 @@ import { waitForHistory } from '../services/progress';
 import type { Episode } from '../services/drama';
 import { FilmReel } from '../loading/FilmReel';
 import { colors } from '../theme/colors';
+import { usePalette } from '../theme/ThemeProvider';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { EpisodePoster } from './EpisodePoster';
 import { PlayerHeader } from './PlayerHeader';
@@ -23,8 +24,9 @@ type Props = {
 
 // Mount only the visible opener so prefetching never consumes additional guest previews.
 export function ForYouPager({ commenting, renderPlayer }: Props) {
+  const { panel, text } = usePalette();
   const navigation = useNavigation<ForYouProps['navigation']>();
-  const { timer, scrubbing } = usePlayerControls();
+  const { timer, scrubbing, drawerActive } = usePlayerControls();
   const list = useRef<FlatList<Opener>>(null);
   const cursor = useRef<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -51,7 +53,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
 
   // Ignore a stale snap when a keyboard or the slider owns the surface.
   function select(next: number) {
-    if (commenting || scrubbing || !items[next]) return;
+    if (commenting || scrubbing || drawerActive || !items[next]) return;
     if (next !== index) {
       setFailed(false);
       setPending(false);
@@ -63,7 +65,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
 
   // Advance through openers only, waiting for pagination at the end of a batch.
   useEffect(() => {
-    if (!pending || commenting || opening || picker || scrubbing) return;
+    if (!pending || commenting || opening || picker || scrubbing || drawerActive) return;
     if (items[index + 1]) {
       list.current?.scrollToOffset({ offset: (index + 1) * height, animated: true });
     } else if (hasMore && phase !== 'failed') loadMore();
@@ -71,7 +73,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
       timer.stop();
       setPending(false);
     }
-  }, [pending, index, height, items, hasMore, phase, commenting, opening, picker, scrubbing, timer]);
+  }, [pending, index, height, items, hasMore, phase, commenting, opening, picker, scrubbing, drawerActive, timer]);
 
   // Fetch the full series only when the viewer requests its episode list.
   async function openEpisodes() {
@@ -109,7 +111,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
     </View>;
   }
 
-  return <View style={{ flex: 1, backgroundColor: colors.darkSurface }} onLayout={event => {
+  return <View style={{ flex: 1, backgroundColor: colors.playerBlack }} onLayout={event => {
     const size = event.nativeEvent.layout.height;
     if (!commenting && size > 0 && size !== height) {
       setHeight(size);
@@ -118,18 +120,18 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
   }}>
     {height > 0 && !!current && <FlatList ref={list} data={items} keyExtractor={item => item._id}
       pagingEnabled bounces={false} initialNumToRender={2} windowSize={3} showsVerticalScrollIndicator={false}
-      scrollEnabled={!scrubbing && !commenting && !opening && !picker}
+      scrollEnabled={!drawerActive && !scrubbing && !commenting && !opening && !picker}
       onScrollBeginDrag={() => { settle.begin(); timer.reveal(); setPending(false); }}
       onScroll={settle.observe} scrollEventThrottle={16} onScrollEndDrag={settle.release}
       onMomentumScrollEnd={settle.finish} onEndReached={loadMore} onEndReachedThreshold={3}
       getItemLayout={(_, position) => ({ index: position, length: height, offset: height * position })}
       renderItem={renderPage} />}
     {(!current && phase === 'loading' || opening) && <FilmReel />}
-    <ControlLayer><PlayerHeader current={1} title={current?.title} back={navigation.goBack} /></ControlLayer>
+    <ControlLayer><PlayerHeader openDetails={openEpisodes} current={1} title={current?.title} back={navigation.goBack} /></ControlLayer>
     {(failed || phase === 'failed' || (!current && phase === 'idle')) &&
       <Pressable onPress={failed ? openEpisodes : retry}
-        style={{ position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: colors.ink, padding: 16 }}>
-        <Text style={{ color: colors.background }}>{phase === 'idle' && !failed ? 'No playable series yet.' : 'Could not load. Retry'}</Text>
+        style={{ position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: panel, padding: 16 }}>
+        <Text style={{ color: text }}>{phase === 'idle' && !failed ? 'No playable series yet.' : 'Could not load. Retry'}</Text>
       </Pressable>}
     {picker && <EpisodePicker {...picker} current={1} setVisible={() => setPicker(undefined)} selectEpisode={playEpisode} />}
   </View>;

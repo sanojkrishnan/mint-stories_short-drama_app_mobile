@@ -4,7 +4,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { shareSeries } from '../services/shareSeries';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { setFavorite } from '../services/drama';
-import { getSocialState, recordEpisodeShare, setEpisodeLike, type SocialState } from '../services/social';
+import { startEpisodeSocial, getSocialState, recordEpisodeShare, setEpisodeLike, type SocialState } from '../services/social';
 import { colors } from '../theme/colors';
 import { LikeHeart } from './LikeHeart';
 import { CommentsSheet } from './CommentsSheet';
@@ -12,16 +12,15 @@ import { CommentsSheet } from './CommentsSheet';
 const paths = {
   like: 'M12 21L3 12C-2 5 6 -1 12 6C18 -1 26 5 21 12Z',
   comments: 'M5 18L3 22L10 20C25 22 26 3 12 3C3 3 -1 12 5 18Z',
-  episodes: 'M2 7L12 2L22 7L12 12ZM2 12L12 17L22 12M2 17L12 22L22 17',
   share: 'M2 21Q3 8 13 8V3L23 12L13 21V16Q7 16 2 21Z',
   favorite: 'M5 3H19V22L12 17L5 22Z',
 };
 type Props = {
+  started: boolean;
   banner: boolean;
   thumbnailUrl?: string;
   coverUrl?: string;
   synopsis?: string;
-  openEpisodes: () => void;
   episodeId: string;
   dramaId: string;
   number: number;
@@ -37,27 +36,28 @@ function formatCount(count: number) {
 }
 
 // Keep requests and controls scoped to the mounted episode.
-export function EpisodeActions({ banner, coverUrl, synopsis, thumbnailUrl, openEpisodes, episodeId, dramaId, number, commenting, setCommenting }: Props) {
+export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailUrl, episodeId, dramaId, number, commenting, setCommenting }: Props) {
   const [state, setState] = useState<SocialState>();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Cancel stale reads when the viewer swipes away.
+  // Ignore late UI updates while allowing the save to finish.
   useEffect(() => {
-    const controller = new AbortController();
+    if (!started) return;
+    let active = true;
     // Keep playback independent of interaction failures.
     async function loadActions() {
       try {
-        setState(await getSocialState(episodeId, controller.signal));
+        const initial = await startEpisodeSocial(episodeId);
+        if (active) setState(initial);
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
+        if (active) setFailed(true);
       }
     }
     void loadActions();
-    // Release the outstanding read.
-    return () => controller.abort();
-  }, [episodeId, attempt]);
+    return () => { active = false; };
+  }, [episodeId, attempt, started]);
 
   // Retry only the social request.
   function retry() {
@@ -71,9 +71,18 @@ export function EpisodeActions({ banner, coverUrl, synopsis, thumbnailUrl, openE
     setState(previous => previous && { ...previous, ...change });
   }
 
+  // Refresh only totals so a late response cannot overwrite a newer selection.
+  async function refreshCounts() {
+    try {
+      const { saveCount, shareCount } = await getSocialState(episodeId);
+      updateState({ saveCount, shareCount });
+    } catch {
+      // Playback and completed actions remain available offline.
+    }
+  }
+
   // Dispatch native sharing or persist the selected action.
   async function performAction(action: keyof typeof paths) {
-    if (action === 'episodes') return openEpisodes();
     if (!state || busy) return;
     if (action === 'comments') return setCommenting(true);
     if (state.guest && action !== 'share') {
@@ -82,10 +91,13 @@ export function EpisodeActions({ banner, coverUrl, synopsis, thumbnailUrl, openE
     setBusy(true);
     try {
       if (action === 'like') updateState(await setEpisodeLike(episodeId, !state.liked));
-      if (action === 'favorite') updateState({ favorite: await setFavorite(dramaId, !state.favorite) });
+      if (action === 'favorite') {
+        const favorite = await setFavorite(dramaId, !state.favorite);
+        updateState({ favorite, saveCount: Math.max(0, state.saveCount + Number(favorite) - Number(state.favorite)) });
+      }
       if (action === 'share') {
         const shared = await shareSeries(state.title, number, synopsis, coverUrl, thumbnailUrl);
-        if (shared) void recordEpisodeShare(episodeId);
+        if (shared) void recordEpisodeShare(episodeId).then(refreshCounts);
       }
     } catch {
       Alert.alert('Could not complete this action', 'Please try again.');
@@ -111,8 +123,8 @@ export function EpisodeActions({ banner, coverUrl, synopsis, thumbnailUrl, openE
       <Pressable onPress={press} disabled={busy} accessibilityRole="button" accessibilityLabel={label}
         accessibilityState={{ selected, disabled: busy }} style={styles.button}>
         {icon ?? <Svg width={29} height={29} viewBox="0 0 24 24">
-          <Path d={paths[action]} stroke={colors.background} fill={action === 'episodes' ? 'none' : selected ? colors.primary : colors.background}
-            strokeWidth={action === 'episodes' ? 2 : 1} strokeLinejoin="round" />
+          <Path d={paths[action]} stroke={colors.background} fill={selected ? colors.primary : colors.background}
+            strokeWidth={1} strokeLinejoin="round" />
           {action === 'comments' && <>
             <Circle cx={7} cy={11.5} r={1.3} fill={colors.ink} />
             <Circle cx={12} cy={11.5} r={1.3} fill={colors.ink} />
@@ -136,14 +148,12 @@ export function EpisodeActions({ banner, coverUrl, synopsis, thumbnailUrl, openE
 
   return (
     <View style={banner ? styles.row : styles.rail}>
-      {!state && button('episodes', 'Choose episode', 'Episodes')}
       {state ? <>
-        {button('favorite', state.favorite ? 'Remove drama from favorites' : 'Favorite drama',
-          state.favorite ? 'Saved' : 'Save', state.favorite)}
+        {button('favorite', (state.favorite ? 'Remove saved series' : 'Save series') + ', ' + state.saveCount + ' saves',
+          state.saveCount, state.favorite)}
         {button('comments', 'Comments, ' + state.commentCount, state.commentCount)}
         {button('like', (state.liked ? 'Unlike' : 'Like') + ', ' + state.likeCount, state.likeCount, state.liked)}
-        {button('episodes', 'Choose episode', 'Episodes')}
-        {button('share', 'Share episode', 'Share')}
+        {button('share', 'Share series, ' + state.shareCount + ' shares in seven days', state.shareCount)}
         {commenting && <CommentsSheet guest={state.guest} episodeId={episodeId} close={closeComments} added={addedComment} />}
       </> : failed ? (
         <Pressable accessibilityRole="button" style={styles.button} onPress={retry}>

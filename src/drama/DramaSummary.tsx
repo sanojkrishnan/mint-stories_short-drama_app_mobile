@@ -1,3 +1,4 @@
+import { useVip } from '../services/VipMembership';
 import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useState } from 'react';
@@ -9,14 +10,15 @@ import { colors } from '../theme/colors';
 /** Show the cover, metadata and account-specific favorite control. */
 export function DramaSummary({ detail }: { detail: DramaDetail }) {
   const styles = useStyles();
-  const { drama, guest, status, total } = detail;
+  const { drama, status, total } = detail;
+  const { profile } = useVip();
   const [selected, setSelected] = useState(detail.favorite);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
   /** Prompt guests before attempting to change any account data. */
   async function toggleFavorite() {
-    if (guest) {
+    if (profile?.type !== 'registered') {
       Alert.alert('Sign in required', 'Sign in to save stories to your favorites.');
       return;
     }

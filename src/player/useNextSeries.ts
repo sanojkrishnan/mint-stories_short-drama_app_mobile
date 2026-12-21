@@ -10,50 +10,79 @@ import type { Drama } from '../services/home';
 async function prepareSeries(dramaId: string, signal: AbortSignal) {
   const result = await apiClient.get<ApiResponse<Drama | null>>('/dramas/' + dramaId + '/next', { signal });
   const drama = result.data.data;
-  return drama ? prepareEpisodes(drama, signal, true) : null;
+  if (!drama) return null;
+  const series = await prepareEpisodes(drama, signal, true);
+  if (!series) throw new Error('Episode one unavailable');
+  return series;
+}
+
+// Retry temporary catalogue failures once and distinguish them from an empty catalogue.
+async function loadContinuation(dramaId: string, signal: AbortSignal) {
+  try {
+    return await prepareSeries(dramaId, signal);
+  } catch {
+    if (signal.aborted) return undefined;
+    try {
+      return await prepareSeries(dramaId, signal);
+    } catch {
+      return undefined;
+    }
+  }
 }
 
 // Load the regular episode picker without consuming a playback grant.
 export async function prepareEpisodes(drama: Drama, signal: AbortSignal, continued = false) {
-  const [page, eligible] = await Promise.all([
+  const [page, { eligible, requiresUnlock }] = await Promise.all([
     getEpisodePage(drama._id, 1, signal),
     getEpisodeAccess(drama._id, signal),
   ]);
   if (page.items[0]?.episodeNumber !== 1 || !eligible.includes(1)) return null;
   return { dramaId: drama._id, episodes: page.items, total: page.lastNumber ?? page.total,
-    seriesTitle: drama.title, coverUrl: drama.coverUrl, synopsis: drama.synopsis,
-    eligible, episodeNumber: 1, positionSeconds: 0, continued };
+    seriesTitle: drama.title, featuredCoverUrl: drama.featuredCoverUrl, coverUrl: drama.coverUrl, synopsis: drama.synopsis,
+    eligible, requiresUnlock, episodeNumber: 1, positionSeconds: 0, continued };
 }
 
+export type SeriesTarget = { title: string; start: () => void };
+
 // Discard late continuations if the viewer replays, changes episode or leaves.
-export function useNextSeries(dramaId: string, final: boolean) {
+export function useNextSeries(dramaId: string, final: boolean, publish?: (target?: SeriesTarget) => void) {
   const { timer } = usePlayerControls();
   const navigation = useNavigation<PlayerProps['navigation']>();
   const [message, setMessage] = useState('');
+  const navigating = useRef(false);
   const active = useRef(0);
-  const prepared = useRef<ReturnType<typeof prepareSeries> | null>(null);
+  const prepared = useRef<ReturnType<typeof loadContinuation> | null>(null);
 
   // Prefetch one recommendation while the last episode plays.
   useEffect(() => {
     if (!final) return;
     const controller = new AbortController();
-    prepared.current = prepareSeries(dramaId, controller.signal).catch(() => null);
+    prepared.current = loadContinuation(dramaId, controller.signal);
+    void prepared.current.then(next => {
+      if (next && !controller.signal.aborted) publish?.({ title: next.seriesTitle, start: () => continueSeries(true) });
+    });
     return () => {
+      publish?.(undefined);
       active.current++;
       controller.abort();
     };
-  }, [final, dramaId]);
+  }, [final, dramaId, publish]);
 
   // Keep the replay control available when the category has been exhausted.
-  async function continueSeries() {
+  async function continueSeries(swipedToSeries = false) {
     const attempt = ++active.current;
     setMessage('Finding the next series...');
     const next = await prepared.current;
     if (attempt !== active.current || !navigation.isFocused()) return;
-    if (next) navigation.replace('Player', next);
+    if (navigating.current) return;
+    if (next) {
+      navigating.current = true;
+      navigation.replace('Player', { ...next, swipedToSeries });
+    }
     else {
       timer.stop();
-      setMessage('Series complete. Tap play to watch again.');
+      setMessage(next === undefined ? 'Could not load the next series. Check your connection and replay to retry.'
+        : 'No other series is available. Tap play to watch again.');
     }
   }
 

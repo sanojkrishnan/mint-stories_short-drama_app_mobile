@@ -4,6 +4,8 @@ export type SocialState = {
   title: string;
   guest: boolean;
   favorite: boolean;
+  saveCount: number;
+  shareCount: number;
   liked: boolean;
   likeCount: number;
   commentCount: number;
@@ -11,9 +13,27 @@ export type SocialState = {
 export type EpisodeComment = { _id: string; author: string; text: string; createdAt: string };
 type CommentPage = { items: EpisodeComment[]; next: string | null };
 
-// Load counts and selections for the currently visible episode.
-export async function getSocialState(id: string, signal: AbortSignal) {
-  const response = await apiClient.get<ApiResponse<SocialState>>('/episodes/' + id + '/social', { signal });
+const pendingStarts = new Set<Promise<unknown>>();
+
+// Let immediate library and detail reads see the last first-frame save.
+export function waitForAutoSaves() {
+  return Promise.allSettled([...pendingStarts]);
+}
+
+// Keep the write alive when navigation unmounts the episode controls.
+export async function startEpisodeSocial(id: string) {
+  const request = apiClient.post<ApiResponse<SocialState>>('/episodes/' + id + '/social/start', {});
+  pendingStarts.add(request);
+  try {
+    return (await request).data.data;
+  } finally {
+    pendingStarts.delete(request);
+  }
+}
+
+// Read counts without changing the viewer's bookmark.
+export async function getSocialState(id: string) {
+  const response = await apiClient.get<ApiResponse<SocialState>>('/episodes/' + id + '/social');
   return response.data.data;
 }
 

@@ -1,8 +1,10 @@
+import { useVip } from '../services/VipMembership';
+import { useOpenSeries } from '../player/useOpenSeries';
+import { VideoLoader } from '../loading/VideoLoader';
 import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { ScreenHeader } from '../screens/ScreenHeader';
 import { useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StoryGrid } from '../catalogue/StoryGrid';
@@ -14,32 +16,25 @@ import { colors } from '../theme/colors';
 
 const segments: Record<Segment, string> = { favorites: 'Favorites', history: 'Watch history' };
 
-// Reload saved titles on focus so playback and favorite edits appear on return.
+// Keep the saved list mounted until an explicit refresh or account change.
 export function LibraryScreen({ navigation }: LibraryProps) {
   const styles = useStyles();
-  const focused = useIsFocused();
+  const { profile } = useVip();
   const [segment, setSegment] = useState<Segment>('favorites');
-  const [revision, setRevision] = useState(0);
+  const [historyOpened, setHistoryOpened] = useState(false);
   const [removing, setRemoving] = useState('');
   const [error, setError] = useState('');
   const pending = useRef(false);
 
-  // Load the requested segment with the same paging behavior as Discover.
-  function loadStories(page: number, signal: AbortSignal) {
-    return getLibraryPage(segment, page, signal);
-  }
-
-  // Open the drama with its saved resume position available from history.
-  function openDrama(story: Story) {
-    navigation.navigate('Drama', { dramaId: story._id });
-  }
+  const { opening, openDrama } = useOpenSeries(navigation);
 
   // Render one of the two mutually exclusive library sections.
   function renderSegment(value: Segment) {
     const selected = segment === value;
 
-    // Reset the grid and dismiss errors from the previous section.
+    // Mount history only after the first explicit request.
     function selectSegment() {
+      if (value === 'history') setHistoryOpened(true);
       setSegment(value);
       setError('');
     }
@@ -53,10 +48,10 @@ export function LibraryScreen({ navigation }: LibraryProps) {
   }
 
   // Keep removal separate from opening the cover.
-  function renderRemove(story: Story) {
+  function renderRemove(story: Story, remove: () => void) {
     const busy = removing === story._id;
 
-    // Refresh all page boundaries after a confirmed deletion.
+    // Remove the confirmed favorite from the current grid.
     async function removeFavorite() {
       if (pending.current) return;
       pending.current = true;
@@ -64,7 +59,7 @@ export function LibraryScreen({ navigation }: LibraryProps) {
       setError('');
       try {
         await setFavorite(story._id, false);
-        setRevision(revision + 1);
+        remove();
       } catch {
         setError('Could not remove this favorite. Please try again.');
       } finally {
@@ -82,7 +77,6 @@ export function LibraryScreen({ navigation }: LibraryProps) {
   }
 
   const favorites = segment === 'favorites';
-  const empty = favorites ? 'Your favorite stories will appear here.' : 'Start an episode to see it here.';
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
       <ScreenHeader title="Library" />
@@ -91,10 +85,15 @@ export function LibraryScreen({ navigation }: LibraryProps) {
         {renderSegment('history')}
       </View>
       {favorites && !!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      {focused && (
-        <StoryGrid key={favorites ? 'favorites-' + revision : 'history'} load={loadStories}
-          open={openDrama} empty={empty} renderAction={favorites ? renderRemove : undefined} />
-      )}
+      <View style={{ flex: 1, display: favorites ? 'flex' : 'none' }}>
+        <StoryGrid key={profile?.type ?? 'guest'} load={(page, signal) => getLibraryPage('favorites', page, signal)}
+          open={openDrama} empty="Your favorite stories will appear here." renderAction={renderRemove} />
+      </View>
+      {historyOpened && <View style={{ flex: 1, display: favorites ? 'none' : 'flex' }}>
+        <StoryGrid key={profile?.type ?? 'guest'} load={(page, signal) => getLibraryPage('history', page, signal)}
+          open={openDrama} empty="Start an episode to see it here." />
+      </View>}
+      {opening && <VideoLoader />}
     </SafeAreaView>
   );
 }

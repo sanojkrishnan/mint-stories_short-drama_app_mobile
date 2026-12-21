@@ -62,5 +62,5 @@ export async function watchAd(wallet: Wallet, kind: 'episode' | 'task' | 'checki
     if (kind === 'task' ? !updated || (updated.count ?? 0) > (previous?.count ?? 0)
       : next.unlocks.includes(id) || next.watched.length > wallet.watched.length) return next;
   }
-  throw new Error('Reward not confirmed yet. Finish the ad and refresh to check.');
+  throw new Error('Reward not confirmed yet. Please check again shortly.');
 }

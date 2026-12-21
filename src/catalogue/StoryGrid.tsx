@@ -12,7 +12,7 @@ type Props = {
   open: (story: Story) => void;
   empty: string;
   onRefresh?: () => void;
-  renderAction?: (story: Story) => ReactNode;
+  renderAction?: (story: Story, remove: () => void) => ReactNode;
 };
 
 // Keep one active request per grid and preserve visible rows on a failed next page.
@@ -22,6 +22,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
   const [phase, setPhase] = useState<'loading' | 'refresh' | 'more' | 'failed' | 'idle'>('loading');
   const request = useRef<AbortController | null>(null);
   const nextPage = useRef(1);
+  const dragged = useRef(false);
   const failedPage = useRef(0);
 
   // Ignore canceled results and merge overlapping pages by drama ID.
@@ -65,6 +66,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
 
   // Refresh the filter source alongside the current first page.
   function refresh() {
+    dragged.current = false;
     onRefresh?.();
     void fetchPage(1, true);
   }
@@ -79,12 +81,24 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
     void fetchPage(failedPage.current);
   }
 
+  // Fetch another page only after an actual scroll, never on layout or tab changes.
+  function reachEnd() {
+    if (!dragged.current) return;
+    dragged.current = false;
+    loadMore();
+  }
+
   // Reuse the Home cover design at one quarter of the row width.
   function renderStory({ item, index }: { item: Story; index: number }) {
+    // A deletion shifts the next server page. Overlap one page on the next explicit scroll.
+    function remove() {
+      setStories(previous => previous.filter(story => story._id !== item._id));
+      if (nextPage.current > 1) nextPage.current--;
+    }
     return (
       <View style={styles.cell}>
         <StoryCard story={item} index={index} open={open} fillWidth />
-        {renderAction?.(item)}
+        {renderAction?.(item, remove)}
       </View>
     );
   }
@@ -123,7 +137,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
   return (
     <FlatList data={stories} numColumns={3} renderItem={renderStory} keyExtractor={storyKey}
       contentContainerStyle={styles.grid} keyboardShouldPersistTaps="handled"
-      onEndReached={loadMore} onEndReachedThreshold={0.4} ListFooterComponent={status()}
+      onScrollBeginDrag={() => { dragged.current = true; }} onEndReached={reachEnd} onEndReachedThreshold={0.4} ListFooterComponent={status()}
       refreshControl={<RefreshControl refreshing={phase === 'refresh'} onRefresh={refresh}
         colors={[colors.primary]} tintColor={colors.primary} />} />
   );

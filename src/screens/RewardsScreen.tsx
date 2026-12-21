@@ -1,14 +1,14 @@
 import { MintCoinLoader } from '../loading/MintCoinLoader';
-import { useVip, type Membership } from '../services/VipMembership';
-import { ProfileSupport } from './ProfileSupport';
+import { useVip } from '../services/VipMembership';
+import { GooglePlayRating } from './GooglePlayRating';
 import { VipPlans } from './VipPlans';
 import { StoreOffers } from './StoreOffers';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useIsFocused, useNavigation, useRoute, type RouteProp, type NavigationProp } from '@react-navigation/native';
 import { ScrollView, Text, View, Pressable, Linking, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
-import { apiClient, type ApiResponse } from '../services/apiClient';
+import { apiClient } from '../services/apiClient';
 import { getWallet, watchAd, type Task, type Wallet } from '../services/rewards';
 import { ScreenHeader } from './ScreenHeader';
 import { usePalette } from '../theme/ThemeProvider';
@@ -16,13 +16,15 @@ import { MintCoin, mintAmount } from '../theme/MintCoin';
 import { colors } from '../theme/colors';
 
 type Tabs = { Profile: undefined; Rewards: { showTasks?: boolean } | undefined };
-type Profile = Membership & { type: 'guest' | 'registered'; email?: string; phone?: string; remainingPreviews: number; displayName?: string };
 // Active members see their pass instead of mounting the task and purchase flows.
 export function RewardsScreen() {
-  const { pass } = useVip();
+  const { pass, profile, refresh } = useVip();
   const { surface } = usePalette();
   if (pass === undefined) return <View style={{ flex: 1, backgroundColor: surface }} />;
-  if (!pass) return <EarnRewards />;
+  if (!pass && !profile) return <View style={{ flex: 1, justifyContent: 'center', padding: 20 }}>
+    <RewardButton title="Retry loading account" onPress={() => void refresh().catch(() => undefined)} />
+  </View>;
+  if (!pass) return <EarnRewards key={profile?.type} />;
   return <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: surface }}>
     <ScreenHeader title="VIP Pass" />
     <ScrollView contentContainerStyle={{ padding: 20 }}>
@@ -31,9 +33,9 @@ export function RewardsScreen() {
   </SafeAreaView>;
 }
 
-// Refresh available rewards and scheduled tasks whenever the Rewards tab opens.
+// Keep the wallet mounted while switching tabs.
 function EarnRewards() {
-  const { update } = useVip();
+  const { update, profile } = useVip();
   const focused = useIsFocused();
   const navigation = useNavigation<NavigationProp<Tabs, 'Rewards'>>();
   const route = useRoute<RouteProp<Tabs, 'Rewards'>>();
@@ -41,9 +43,9 @@ function EarnRewards() {
   const [tasksTop, setTasksTop] = useState<number>();
   const { text, surface } = usePalette();
   const [wallet, setWallet] = useState<Wallet>();
-  const [welcome, setWelcome] = useState(false);
-  const [guest, setGuest] = useState(false);
-  const [busy, setBusy] = useState(true);
+  const welcome = (profile?.remainingPreviews ?? 0) > 0;
+  const guest = profile?.type === 'guest';
+  const [busy, setBusy] = useState(!guest);
   const [message, setMessage] = useState('');
 
   // Jump directly to earning tasks when opening Rewards from a locked episode.
@@ -53,6 +55,12 @@ function EarnRewards() {
     navigation.setParams({ showTasks: false });
   }, [focused, route.params?.showTasks, tasksTop, wallet, busy, navigation]);
 
+  // Reuse the result of a completed action across the app.
+  function acceptWallet(next: Wallet) {
+    update(next);
+    setWallet(next);
+  }
+
   // Read confirmed task progress or invite a guest to sign in.
   async function run(task?: Task | 'checkin') {
     setBusy(true);
@@ -60,18 +68,13 @@ function EarnRewards() {
     try {
       if (task === 'checkin') {
         const latest = await getWallet();
-        if (latest.checkin.claimed) return setWallet(latest);
-        if (!latest.vipUntil) return setWallet(await watchAd(latest, 'checkin', latest.checkin.date));
+        if (latest.checkin.claimed) return acceptWallet(latest);
+        if (!latest.vipUntil) return acceptWallet(await watchAd(latest, 'checkin', latest.checkin.date));
         await apiClient.post('/rewards/checkin', {});
       } else if (!task) {
-        const current = (await apiClient.get<ApiResponse<Profile>>('/me')).data.data;
-        update(current);
-        if (current.vipUntil && Date.parse(current.vipUntil) > Date.now()) return;
-        setWelcome(current.remainingPreviews > 0);
-        setGuest(current.type === 'guest');
-        if (current.type === 'guest') return setWallet(undefined);
+        if (guest) return;
       } else if (task.kind === 'ad' && wallet) {
-        return setWallet(await watchAd(wallet, 'task', task._id));
+        return acceptWallet(await watchAd(wallet, 'task', task._id));
       } else {
         if (task.builtin === 'invite' || task.builtin === 'share') {
           const response = await Share.share({ message: ('Watch Mint Stories with me! ' + (task.url || '')).trim() });
@@ -83,32 +86,18 @@ function EarnRewards() {
         await apiClient.post('/rewards/claim', { taskId: task._id, queue: task.queue, opened: true });
       }
       const latest = await getWallet();
-      update(latest);
-      setWallet(latest);
+      acceptWallet(latest);
     } catch (error) {
       setMessage(axios.isAxiosError(error) ? error.response?.data?.message || 'Please retry.'
         : error instanceof Error ? error.message : 'Please retry.');
     } finally { setBusy(false); }
   }
 
-  // Avoid replacing an active ad session when returning to the app.
-  useEffect(() => { if (focused) void run(); }, [focused]);
-
-  // Keep the original deadline even if another action briefly disables refresh.
-  const refreshAt = useMemo(() => {
-    if (!wallet?.waits?.length) return;
-    return Date.now() + Math.min(...wallet.waits.map(wait => wait.available)) - wallet.serverTime;
-  }, [wallet]);
-
-  // Ask the server for newly eligible links after the earliest cooldown.
-  useEffect(() => {
-    if (!focused || busy || !refreshAt || message) return;
-    const timer = setTimeout(() => void run(), Math.max(250, refreshAt - Date.now() + 250));
-    return () => clearTimeout(timer);
-  }, [focused, refreshAt, busy, message]);
+  // Load once per account. Cooldowns and tab focus do not trigger network calls.
+  useEffect(() => { if (!guest) void run(); }, []);
 
   return <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: surface }}>
-    <ScreenHeader title="Rewards" balance={guest ? 0 : wallet?.coins ?? null} />
+    <ScreenHeader title="Rewards" balance={profile?.coins ?? null} />
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled"
     contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
     {guest && <View style={{ backgroundColor: colors.primary + '12', borderRadius: 26, padding: 24,
@@ -132,7 +121,7 @@ function EarnRewards() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <MintCoin size={46} />
           <Text adjustsFontSizeToFit numberOfLines={1} style={{ flex: 1, color: colors.background,
-            fontSize: 26, fontWeight: '800' }}>{mintAmount(wallet.coins)}</Text>
+            fontSize: 26, fontWeight: '800' }}>{mintAmount(profile?.coins ?? wallet.coins)}</Text>
         </View>
         <Text style={{ color: colors.background }}>
           First {wallet.freeEpisodes} episodes free per series, then {mintAmount(wallet.price)} or ads
@@ -161,17 +150,18 @@ function EarnRewards() {
       <StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy} confirmed={setWallet} />
       <Text onLayout={event => setTasksTop(event.nativeEvent.layout.y)}
         style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>
-      {wallet.feedbackCoins > 0 && <ProfileSupport reward={wallet.feedbackCoins} onSubmitted={() => run()} />}
       {wallet.waits?.map(wait => <Text key={wait.queue} style={{ color: text }}>
         {wait.queue === 'video' ? 'Watch videos' : 'Follow or subscribe'} ({wait.count}/{wait.limit}) - {
           wait.count >= wait.limit ? 'Daily limit reached' : 'Next link'} at {new Date(wait.available).toLocaleTimeString()}
       </Text>)}
+      {!!wallet.waits?.length && <Text style={{ color: text }}>Tap Refresh rewards after the wait to see new tasks.</Text>}
       {wallet.tasks.map(task => <TaskCard key={task._id} task={task} busy={busy} submit={() => run(task)} />)}
-      {!wallet.feedbackCoins && !wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
+      {!wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
     </>}
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
     {!guest && <RewardButton title={busy ? 'Please wait...' : 'Refresh rewards'} secondary
       disabled={busy} onPress={() => run()} />}
+    <GooglePlayRating />
     </ScrollView>
     {busy && <MintCoinLoader overlay />}
   </SafeAreaView>;

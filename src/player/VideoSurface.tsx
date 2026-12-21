@@ -1,3 +1,4 @@
+import { PlaybackDetails } from './PlaybackDetails';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useEvent, useEventListener } from 'expo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
@@ -5,7 +6,7 @@ import { VideoLoader } from '../loading/VideoLoader';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Playback } from '../services/playback';
 import { colors } from '../theme/colors';
-import { reportView, waitForViews } from '../services/progress';
+import { reportView } from '../services/progress';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { PictureButton, usePictureInPicture } from './PictureInPicture';
 import { PauseBanner } from './PauseBanner';
@@ -82,8 +83,8 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
     return () => { mounted.current = false; };
   }, []);
 
-  // Let the server record completion before requesting the next episode.
-  async function finishEpisode() {
+  // Flush analytics without blocking automatic advancement.
+  function finishEpisode() {
     if (ended.current) return;
     ended.current = true;
     timer.advance();
@@ -91,7 +92,6 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
     const sample = session.progress.observe(duration, performance.now(), player.playbackRate) ?? session.progress.flushView();
     if (sample && session.playbackId) void reportView(session.playbackId, sample, session.progress.coverage());
     if (duration > 0) session.progress.seek(duration);
-    await waitForViews();
     if (mounted.current && ended.current) next();
   }
 
@@ -149,7 +149,7 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
       <VideoView ref={picture.view} allowsPictureInPicture={picture.allowed}
         startsPictureInPictureAutomatically={autoPicture}
         onPictureInPictureStart={picture.started} onPictureInPictureStop={picture.stopped}
-        surfaceType="textureView" useExoShutter={false} player={player} style={{ width: frameWidth, aspectRatio: 9 / 16, position: 'absolute',
+        surfaceType="textureView" useExoShutter={false} player={player} style={{ backgroundColor: colors.playerBlack, width: frameWidth, aspectRatio: 9 / 16, position: 'absolute',
           left: (viewport.width - frameWidth) / 2, top: (viewport.height - frameWidth * 16 / 9) / 2 }}
         onFirstFrameRender={onFirstFrame} contentFit="cover" nativeControls={false} />
       <Pressable style={styles.tap} onPress={togglePlayback} accessibilityRole="button"
@@ -176,15 +176,7 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
           void picture.open();
         }} />}
       {source.allowBanner && space && foreground && !ended.current && paused && <PauseBanner setBanner={setBanner} />}
-      <View pointerEvents="box-none" style={styles.controls}>
-        <Animated.View pointerEvents="none" accessibilityElementsHidden={!paused}
-          importantForAccessibility={paused ? 'auto' : 'no-hide-descendants'}
-          style={[styles.details, { opacity: pauseOpacity,
-            transform: [{ translateY: pauseOpacity.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
-            <Text numberOfLines={1} style={styles.title}>{title}</Text>
-            {!!synopsis && <Text numberOfLines={2} style={styles.synopsis}>{synopsis}</Text>}
-        </Animated.View>
-      </View>
+      <PlaybackDetails title={title} synopsis={synopsis} />
       <SeekBar position={position} duration={duration} onSeek={seek} />
       </ControlLayer>
     </View>
@@ -192,7 +184,7 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
 }
 
 const styles = StyleSheet.create({
-  surface: { flex: 1, overflow: 'hidden', backgroundColor: colors.darkSurface },
+  surface: { flex: 1, overflow: 'hidden', backgroundColor: colors.playerBlack },
   right: { position: 'absolute', right: 0, top: 0, bottom: 0, width: '50%' },
   boost: { position: 'absolute', top: '16%', alignSelf: 'center', color: colors.background, fontSize: 20,
     fontWeight: '800', backgroundColor: colors.ink + 'BB', paddingHorizontal: 16, paddingVertical: 5, borderRadius: 18 },
@@ -200,9 +192,4 @@ const styles = StyleSheet.create({
   play: { width: 60, height: 60, justifyContent: 'center', alignItems: 'center' },
   disc: { ...StyleSheet.absoluteFill, backgroundColor: colors.ink, opacity: 0.48, borderRadius: 30 },
   triangle: { color: colors.background, fontSize: 26, marginLeft: 4 },
-  details: { marginLeft: 16, marginRight: 80, gap: 5 },
-  synopsis: { color: colors.background, fontSize: 13, lineHeight: 18, textShadowColor: colors.ink, textShadowRadius: 4 },
-  controls: { position: 'absolute', left: 0, right: 0, bottom: 3 },
-  title: { fontSize: 16, fontWeight: '700', color: colors.background,
-    textShadowColor: colors.ink, textShadowRadius: 5 },
 });

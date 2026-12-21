@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { fromByteArray } from 'base64-js';
 import Constants from 'expo-constants';
-import { Platform, Share } from 'react-native';
+import { Platform, Share, TurboModuleRegistry } from 'react-native';
 import { baseURL } from './apiClient';
 import { resolveCoverUrl } from './coverUrl';
 import { shareCaption } from './shareCaption';
@@ -24,6 +24,10 @@ export async function shareSeries(title: string, episode: number, synopsis?: str
   coverUrl?: string, thumbnailUrl?: string) {
   const packageName = Constants.expoConfig?.android?.package ?? 'com.voxmint.mintstories';
   const message = shareCaption(title, episode, packageName, synopsis);
+  // Avoid evaluating the SDK's enforcing import or downloading an unusable image.
+  if ((Platform.OS !== 'android' && Platform.OS !== 'ios') || !TurboModuleRegistry.get('RNShare')) {
+    return shareText(title, message);
+  }
   let artwork;
   for (const path of new Set([coverUrl, thumbnailUrl])) {
     if (!path) continue;
@@ -35,8 +39,12 @@ export async function shareSeries(title: string, episode: number, synopsis?: str
     const result = await nativeShare.open({ ...artwork, title, message, failOnCancel: false, useInternalStorage: true });
     return result.success && !result.dismissedAction;
   } catch {
-    // Android's built-in fallback reports opening the chooser even on cancellation.
-    const result = await Share.share({ title, message });
-    return Platform.OS === 'ios' && result.action === Share.sharedAction;
+    return shareText(title, message);
   }
+}
+
+// Android's built-in chooser reports opening even when the viewer cancels.
+async function shareText(title: string, message: string) {
+  const result = await Share.share({ title, message });
+  return Platform.OS === 'ios' && result.action === Share.sharedAction;
 }

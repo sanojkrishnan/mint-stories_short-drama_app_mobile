@@ -27,14 +27,21 @@ async function requestPlayback(episodeId: string, signal: AbortSignal, playbackI
   return response.data.data;
 }
 
-// Only an automatic transition to an eligible locked episode can debit the wallet.
-export async function getPlayback(episodeId: string, signal: AbortSignal, playbackId?: string, automatic = false) {
+// Only the request that actually deducted coins should show a debit.
+export async function unlockWithCoins(episodeId: string, signal?: AbortSignal) {
+  const response = await apiClient.post<ApiResponse<{ coinsSpent: number }>>('/rewards/unlock', { episodeId }, { signal });
+  return response.data.data.coinsSpent;
+}
+
+// Only forward swipes and autoplay can spend without an explicit purchase tap.
+export async function getPlayback(episodeId: string, signal: AbortSignal, playbackId?: string, automatic = false, onSpent?: (amount: number) => void) {
   try {
     return await requestPlayback(episodeId, signal, playbackId);
   } catch (error) {
     if (signal.aborted || !automatic || playbackId || !axios.isAxiosError(error) ||
         error.response?.data?.code !== 'UNLOCK_REQUIRED') throw error;
-    await apiClient.post('/rewards/unlock', { episodeId }, { signal });
+    const amount = await unlockWithCoins(episodeId, signal);
+    if (!signal.aborted && amount > 0) onSpent?.(amount);
     return requestPlayback(episodeId, signal);
   }
 }
