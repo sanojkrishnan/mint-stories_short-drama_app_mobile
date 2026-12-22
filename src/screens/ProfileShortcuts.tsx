@@ -1,3 +1,4 @@
+import { usePurchaseAccess } from './usePurchaseAccess';
 import { useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,13 +11,14 @@ import { VipBadge } from './VipPlans';
 // Keep the existing VIP selector and Rewards tab accessible from either account state.
 export function ProfileShortcuts() {
   const styles = useStyles();
+  const canPurchase = usePurchaseAccess();
   const navigation = useNavigation<NavigationProp<{ Rewards: { showTasks: boolean } }>>();
   const [visible, setVisible] = useState(false);
 
   // Preserve any partially entered sign-in details under the pass selector.
   function openVip() {
     Keyboard.dismiss();
-    setVisible(true);
+    if (canPurchase()) setVisible(true);
   }
 
   return <View style={styles.row}>

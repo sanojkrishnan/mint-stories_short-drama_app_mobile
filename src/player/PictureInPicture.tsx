@@ -5,14 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
 import { colors } from '../theme/colors';
 
-// Keep the player alive only while a VIP video is in the native floating window.
-export function usePictureInPicture(vipUntil?: string | null) {
+// Keep the player alive only while the video is in the native floating window.
+export function usePictureInPicture() {
   const view = useRef<VideoView>(null);
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [active, setActive] = useState(false);
-  const [supported] = useState(() => isPictureInPictureSupported());
-  const expires = vipUntil ? Date.parse(vipUntil) : 0;
-  const allowed = supported && expires > Date.now();
+  const [allowed] = useState(() => isPictureInPictureSupported());
 
   // Native Android calls can resolve even when the OS rejects the request.
   function clearRequest() {
@@ -42,17 +40,9 @@ export function usePictureInPicture(vipUntil?: string | null) {
       'Allow picture in picture for Mint Stories in device settings. Use a native build with picture in picture enabled.');
   }
 
-  // Close an existing window when the pass runs out during an episode.
-  useEffect(() => {
-    if (active && !allowed) {
-      void view.current?.stopPictureInPicture().catch(() => undefined);
-      setActive(false);
-    }
-  }, [active, allowed]);
-
   // Also support manual entry on devices without automatic picture in picture.
   async function open() {
-    if (pending.current || !view.current || !allowed || Date.now() >= expires) return;
+    if (pending.current || !view.current || !allowed) return;
     pending.current = setTimeout(unavailable, 3000);
     try {
       await view.current.startPictureInPicture();
@@ -71,8 +61,8 @@ export function PictureButton({ open }: { open: () => void }) {
     style={{ position: 'absolute', top: insets.top + 60, right: insets.right + 12, width: 44, height: 44,
       alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.ink + '99' }}>
     <Svg width={26} height={26} viewBox="0 0 24 24">
-      <Rect x={2} y={4} width={20} height={16} rx={3} fill="none" stroke={colors.coinGold} strokeWidth={2} />
-      <Rect x={11} y={11} width={8} height={6} rx={1} fill={colors.coinGold} />
+      <Rect x={2} y={4} width={20} height={16} rx={3} fill="none" stroke={colors.background} strokeWidth={2} />
+      <Rect x={11} y={11} width={8} height={6} rx={1} fill={colors.background} />
     </Svg>
   </Pressable>;
 }

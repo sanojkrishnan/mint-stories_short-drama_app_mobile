@@ -101,7 +101,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
         const code = axios.isAxiosError(error) && error.response?.data?.code;
         if (code === 'PREVIOUS_EPISODE_REQUIRED') return setFailure(code);
         if (code === 'LOW_BALANCE') return setFailure('UNLOCK_REQUIRED');
-        if (code === 'GUEST_LIMIT' || code === 'UNLOCK_REQUIRED') return setFailure(code);
+        if (code === 'UNLOCK_REQUIRED') return setFailure(code);
         if (code === 'UNKNOWN_PLAYBACK') {
           playbackId.current = undefined;
           // Preserve only the resume position when the server expires a session.
@@ -160,8 +160,8 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
   const qualityMenu = source && <QualityMenu speed={speed} setSpeed={setSpeed} episodeId={episodeId} source={source} visible={choosingQuality}
     setControl={setQualityControl} setVisible={setChoosingQuality} reload={retry} />;
 
-  if (failure === 'GUEST_LIMIT' || failure === 'UNLOCK_REQUIRED') {
-    return <EpisodeTransition ready><View style={styles.unlockOverlay}><UnlockEpisode onSpent={recordSpend} number={episode.episodeNumber} guest={failure === 'GUEST_LIMIT'} episodeId={episodeId} retry={retry} /></View></EpisodeTransition>;
+  if (failure === 'UNLOCK_REQUIRED') {
+    return <EpisodeTransition ready><View style={styles.unlockOverlay}><UnlockEpisode onSpent={recordSpend} number={episode.episodeNumber} episodeId={episodeId} retry={retry} /></View></EpisodeTransition>;
   }
   if (failure === 'PREVIOUS_EPISODE_REQUIRED') {
     return <EpisodeTransition ready><View style={[styles.center, styles.overlay]}>

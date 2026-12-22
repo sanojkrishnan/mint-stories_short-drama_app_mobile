@@ -1,3 +1,4 @@
+import { usePurchaseAccess } from '../screens/usePurchaseAccess';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVip } from '../services/VipMembership';
 import { VipBadge } from '../screens/VipPlans';
@@ -6,7 +7,7 @@ import { PlayerVip } from './PlayerVip';
 import { useState } from 'react';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useIsFocused } from '@react-navigation/native';
-import { Pressable, StatusBar, View } from 'react-native';
+import { Animated, Pressable, StatusBar, View } from 'react-native';
 import { ForYouPager } from './ForYouPager';
 import type { Drama } from '../services/home';
 import type { ForYouProps, PlayerProps } from '../navigation/HomeStack';
@@ -31,9 +32,12 @@ export function PlayerScreen(props: PlayerProps | ForYouProps) {
 // Keep navigation controls accessible over the full-screen video.
 function FocusedPlayer({ route, navigation }: PlayerProps | ForYouProps) {
   usePreventScreenCapture(route.key);
-  const { timer } = usePlayerControls();
+  const { timer, opacity } = usePlayerControls();
+  // Reclaim the menu space as the details button fades away.
+  const vipOffset = opacity.interpolate({ inputRange: [0, 1], outputRange: [0, -52] });
   const insets = useSafeAreaInsets();
-  const { pass } = useVip();
+  const { pass, profile } = useVip();
+  const canPurchase = usePurchaseAccess();
   const [introduce, setIntroduce] = useState(Boolean(route.params?.continued));
   const [speed, setSpeed] = useState(1);
   const [store, setStore] = useState<'vip' | 'coins'>();
@@ -59,22 +63,26 @@ function FocusedPlayer({ route, navigation }: PlayerProps | ForYouProps) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.playerBlack }} onTouchStart={timer.interact}>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, overflow: 'hidden', borderBottomLeftRadius: 22, borderBottomRightRadius: 22 }}>
         <OfferDrawerHost>
           <StatusBar barStyle="light-content" />
           {series ? <EpisodePager featuredCoverUrl={series.featuredCoverUrl} eligible={series.eligible} requiresUnlock={series.requiresUnlock} coverUrl={series.coverUrl} title={series.seriesTitle}
             commenting={commenting} dramaId={series.dramaId} back={navigation.goBack} episodes={series.episodes}
             total={series.total} initialNumber={series.episodeNumber} renderPlayer={renderPlayer} />
             : <ForYouPager commenting={commenting} renderPlayer={renderPlayer} />}
-          {pass === null && <Pressable accessibilityRole="button" accessibilityLabel="View VIP passes" onPress={() => { timer.reveal(); setStore('vip'); }}
-            style={{ position: 'absolute', top: insets.top, right: insets.right + 58, height: 56, justifyContent: 'center' }}>
-            <VipBadge />
-          </Pressable>}
+          {pass === null && <Animated.View style={{ position: 'absolute', top: insets.top,
+            right: insets.right + 6, transform: [{ translateX: vipOffset }] }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="View VIP passes"
+              onPress={() => { timer.reveal(); if (canPurchase()) setStore('vip'); }}
+              style={{ height: 56, justifyContent: 'center' }}>
+              <VipBadge />
+            </Pressable>
+          </Animated.View>}
           {store && !pass && <PlayerVip coinsOnly={store === 'coins'} close={() => setStore(undefined)} activate={setVipExpiry} />}
         </OfferDrawerHost>
       </View>
       <PlaybackBar speed={speed} control={qualityControl}
-        buyCoins={pass === null ? () => setStore('coins') : undefined} />
+        guest={profile?.type === 'guest'} buyCoins={pass === null ? () => { if (canPurchase()) setStore('coins'); } : undefined} />
     </View>
   );
 }

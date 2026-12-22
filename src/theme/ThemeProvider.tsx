@@ -66,23 +66,38 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Hold full coverage until the new palette has committed.
   useLayoutEffect(() => {
     if (!origin) return;
-    const fading = active === origin.dark;
+    const targetDark = origin.dark;
+    const fading = active === targetDark;
     const animation = Animated.timing(progress, {
-      toValue: fading ? 2 : 1, duration: fading ? 150 : 500,
+      toValue: fading ? 2 : 1, duration: fading ? 300 : 500,
       easing: Easing.bezier(0.35, 0, 0.35, 1), useNativeDriver: true,
     });
-    // Apply only completed switches and unlock after the fade.
-    animation.start(({ finished }) => {
-      if (!finished) return;
-      if (fading) {
-        locked.current = false;
-        setOrigin(undefined);
-      } else {
-        setChoice(origin.dark);
-      }
-    });
-    // Cancel pending animation callbacks during teardown.
-    return () => animation.stop();
+    // Keep the overlay mounted until the final transparent frame.
+    function startAnimation() {
+      animation.start(({ finished }) => {
+        if (!finished) return;
+        if (fading) {
+          locked.current = false;
+          setOrigin(undefined);
+        } else {
+          setChoice(targetDark);
+        }
+      });
+    }
+
+    // Allow a full frame for the committed theme to paint behind the opaque overlay.
+    let frame: number | undefined;
+    if (fading) {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(startAnimation);
+      });
+    } else {
+      startAnimation();
+    }
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      animation.stop();
+    };
   }, [active, origin, progress]);
 
   const x = origin?.x ?? 0;
@@ -99,7 +114,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: palette.surface }}>
           <StatusBar barStyle={active ? 'light-content' : 'dark-content'} />
           {children}
-          {origin && <View style={StyleSheet.absoluteFill}>
+          {/* Keep the reveal above the floating thumbnail and its elevated Android tab. */}
+          {origin && <View collapsable={false} style={[StyleSheet.absoluteFill, { zIndex: 20, elevation: 20 }]}>
             <Animated.View renderToHardwareTextureAndroid style={{
               position: 'absolute', width: 256, height: 256, borderRadius: 128, left: x - 128, top: y - 128,
               backgroundColor: surface,

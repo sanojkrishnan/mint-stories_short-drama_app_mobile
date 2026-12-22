@@ -38,10 +38,10 @@ export async function getEpisodeWindow(dramaId: string, first: number, signal: A
 
 /** Resolve progress against actual episode numbers, including gaps in the list. */
 export async function getPlaybackStart(dramaId: string, signal: AbortSignal) {
-  await waitForHistory();
+  // Only the resume read depends on pending checkpoints. Load the catalogue in parallel.
   const [firstPage, recent, { eligible, requiresUnlock }] = await Promise.all([
     getEpisodePage(dramaId, 1, signal),
-    readData<Page<HistoryEntry>>('/me/history?dramaId=' + dramaId, signal),
+    waitForHistory().then(() => readData<Page<HistoryEntry>>('/me/history?dramaId=' + dramaId, signal)),
     getEpisodeAccess(dramaId, signal),
   ]);
   const history = recent.items[0];

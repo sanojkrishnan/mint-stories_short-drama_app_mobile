@@ -1,5 +1,5 @@
 import { createThemeStyles } from '../theme/ThemeProvider';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { baseURL } from '../services/apiClient';
@@ -17,10 +17,10 @@ type Props = {
 };
 
 /** Reset the image state whenever an editor replaces the cover. */
-export function StoryCard(props: Props) {
+export const StoryCard = memo(function StoryCard(props: Props) {
   const uri = resolveCoverUrl((props.bannerWidth && props.story.featuredCoverUrl) || props.story.coverUrl, baseURL);
   return <StoryArtwork key={uri ?? 'placeholder'} {...props} uri={uri} />;
-}
+});
 
 /** Keep the illustrated title visible until the remote image actually loads. */
 function StoryArtwork({ story, index, open, bannerWidth, fillWidth, tileWidth, uri }: Props & { uri?: string }) {
@@ -38,7 +38,8 @@ function StoryArtwork({ story, index, open, bannerWidth, fillWidth, tileWidth, u
   return (
     <Pressable disabled={!open} accessibilityRole={open ? 'button' : 'image'}
       accessibilityLabel={story.title + ', ' + views + (views === 1 ? ' view' : ' views')} onPress={showDetail}
-      style={{ width: fillWidth ? '100%' : bannerWidth ?? tileWidth ?? 138 }}>
+      style={({ pressed }) => ({ width: fillWidth ? '100%' : bannerWidth ?? tileWidth ?? 138,
+        opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <View style={[styles.art, !!(tileWidth || fillWidth) && styles.tile, !!bannerWidth && styles.banner, { backgroundColor: accent }]}>
         {!hasCover && (
           <>

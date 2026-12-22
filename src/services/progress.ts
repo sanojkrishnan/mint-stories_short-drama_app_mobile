@@ -1,7 +1,32 @@
-import { apiClient } from './apiClient';
+import { apiClient, type ApiResponse } from './apiClient';
 import type { ViewSample } from '../player/watchProgress';
 
+export type HistoryCheckpoint = {
+  _id: string;
+  userId: string;
+  dramaId: string;
+  lastEpisodeNumber: number;
+  positionSeconds: number;
+  updatedAt: string;
+};
+
+const listeners = new Set<(checkpoint: HistoryCheckpoint) => void>();
 let pendingHistory = Promise.resolve();
+
+// Publish confirmed saves without reloading Home when the player closes.
+export function onHistorySaved(listener: (checkpoint: HistoryCheckpoint) => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+// Read just the most recent episode when the viewer session starts.
+export async function latestCheckpoint(signal: AbortSignal) {
+  await waitForHistory();
+  const response = await apiClient.get<ApiResponse<{ items: HistoryCheckpoint[] }>>('/me/history', {
+    params: { limit: 1 }, signal,
+  });
+  return response.data.data.items[0];
+}
 
 // Finish earlier writes before a newer episode or a refreshed history read can overtake them.
 export function waitForHistory() {
@@ -13,7 +38,10 @@ export function saveHistory(dramaId: string, lastEpisodeNumber: number, position
   // Submit one checkpoint without blocking playback on a network failure.
   async function writeCheckpoint() {
     try {
-      await apiClient.put('/history', { dramaId, lastEpisodeNumber, positionSeconds });
+      const response = await apiClient.put<ApiResponse<HistoryCheckpoint>>('/history', {
+        dramaId, lastEpisodeNumber, positionSeconds,
+      });
+      for (const listener of listeners) listener(response.data.data);
     } catch {
       console.warn('Could not save playback progress.');
     }

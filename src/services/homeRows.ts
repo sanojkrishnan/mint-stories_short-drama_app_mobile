@@ -1,7 +1,6 @@
 ﻿import { apiClient, type ApiResponse } from './apiClient';
 import { getPage } from './catalogue';
 import type { Story } from './home';
-import { getLibraryPage } from './library';
 
 type TrendingPage = { items: Story[]; hasMore: boolean };
 
@@ -13,8 +12,6 @@ export async function getHomeRow(id: string, page: number, signal: AbortSignal) 
     });
     return response.data.data;
   }
-  const result = id === 'history'
-    ? await getLibraryPage('history', page, signal)
-    : await getPage<Story>('/dramas', page, signal, id === 'new' || id === 'featured' ? { section: id } : { category: id });
+  const result = await getPage<Story>('/dramas', page, signal, id === 'new' || id === 'featured' ? { section: id } : { category: id });
   return { items: result.items, hasMore: page < result.pages };
 }

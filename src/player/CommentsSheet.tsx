@@ -7,10 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getComments, postComment, type EpisodeComment } from '../services/social';
 import { colors } from '../theme/colors';
 
-type Props = { guest: boolean; episodeId: string; close: () => void; added: () => void };
+type Props = { episodeId: string; close: () => void; added: () => void };
 
 // Present the discussion above the paused episode.
-export function CommentsSheet({ guest, episodeId, close, added }: Props) {
+export function CommentsSheet({ episodeId, close, added }: Props) {
   const styles = useStyles();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
@@ -118,14 +118,14 @@ export function CommentsSheet({ guest, episodeId, close, added }: Props) {
               </Pressable>
             ) : undefined} />
           {postFailed && <Text accessibilityRole="alert" style={styles.text}>Could not post. Please try again.</Text>}
-          {guest ? <Text style={styles.action}>Sign in from Profile to comment.</Text> : <View style={styles.bar}>
+          <View style={styles.bar}>
             <TextInput style={styles.input} placeholder="Add a comment" placeholderTextColor={palette.text}
               accessibilityLabel="Add a comment" value={draft} onChangeText={setDraft}
               editable={!sending} maxLength={500} multiline />
             <Pressable accessibilityRole="button" disabled={disabled} onPress={submit}>
               <Text style={[styles.action, disabled && styles.disabled]}>{sending ? 'Posting…' : 'Post'}</Text>
             </Pressable>
-          </View>}
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>

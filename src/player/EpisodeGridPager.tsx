@@ -1,5 +1,6 @@
+import { PageDots } from '../theme/PageDots';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Spinner } from '../loading/Spinner';
 import type { Episode } from '../services/drama';
 import { colors } from '../theme/colors';
@@ -19,6 +20,10 @@ const visibility = { itemVisiblePercentThreshold: 95, minimumViewTime: 60 };
 // Let one horizontal swipe change the grid without selecting an episode.
 export function EpisodeGridPager({ dramaId, episodes, current, total, renderTile }: Props) {
   const { text } = usePalette();
+  const offset = useRef(new Animated.Value(0)).current;
+  const trackOffset = useMemo(() => Animated.event(
+    [{ nativeEvent: { contentOffset: { x: offset } } }], { useNativeDriver: true },
+  ), [offset]);
   const [width, setWidth] = useState(0);
   const [first, setFirst] = useState(() => firstInWindow(current));
   const { blocks, failed, retry } = useEpisodeWindow(dramaId, first, episodes);
@@ -86,14 +91,11 @@ export function EpisodeGridPager({ dramaId, episodes, current, total, renderTile
       <Text accessibilityLiveRegion="polite" style={{ color: text, fontWeight: '600' }}>
         {first}{'\u2013'}{last} of {total}
       </Text>
-      <View style={styles.dots} accessibilityLabel={'Page ' + (index + 1) + ' of ' + pages.length}>
-        {pages.length <= 7 ? pages.map(page =>
-          <View key={page} style={[styles.dot, { backgroundColor: text + '36' }, page === first && styles.active]} />)
-          : <Text style={{ color: text }}>{index + 1} / {pages.length}</Text>}
-      </View>
+      <PageDots count={pages.length} index={index} interval={width} offset={offset} />
     </View>}
     {width > 0 && <Animated.View style={{ transform: [{ translateX: hint }] }}>
-      <FlatList key={width} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+      <Animated.FlatList key={width} scrollEventThrottle={16}
+        onScroll={trackOffset} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
         scrollEnabled={pages.length > 1} directionalLockEnabled nestedScrollEnabled bounces={false}
         data={pages} keyExtractor={String} initialScrollIndex={index} initialNumToRender={1} windowSize={3}
         getItemLayout={(_, position) => ({ length: width, offset: width * position, index: position })}
@@ -104,9 +106,6 @@ export function EpisodeGridPager({ dramaId, episodes, current, total, renderTile
 
 const styles = StyleSheet.create({
   indicator: { marginHorizontal: 18, marginBottom: 14, flexDirection: 'row', justifyContent: 'space-between' },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { height: 6, width: 6, borderRadius: 3 },
-  active: { width: 18, backgroundColor: colors.primary },
   page: { paddingHorizontal: 18, gap: 9 },
   row: { flexDirection: 'row', justifyContent: 'center', columnGap: '2.5%' },
   notice: { flex: 1, justifyContent: 'center', alignItems: 'center' },

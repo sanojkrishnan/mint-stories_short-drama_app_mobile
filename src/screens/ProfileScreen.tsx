@@ -1,4 +1,3 @@
-import { NotificationButton } from './NotificationButton';
 import { useVip } from '../services/VipMembership';
 import { VipCrown } from './VipPlans';
 import { FieldNotice } from './ProfileFields';
@@ -9,7 +8,6 @@ import { ProfileSupport } from './ProfileSupport';
 import { useState } from 'react';
 import { CountrySelector, defaultCountry } from './CountrySelector';
 import { googleAvailability, startGoogleSignIn } from '../services/googleSignIn';
-import { MintCoin } from '../theme/MintCoin';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/min';
 import { useIsFocused } from '@react-navigation/native';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -28,7 +26,6 @@ export function ProfileScreen() {
   const { pass, profile, refresh } = useVip();
   const { text, surface } = usePalette();
   const [refreshing, setRefreshing] = useState(false);
-  const [recovering, setRecovering] = useState(false);
   const [passwordMode, setPasswordMode] = useState(true);
   const [phoneMode, setPhoneMode] = useState(true);
   const [country, setCountry] = useState(defaultCountry);
@@ -118,38 +115,27 @@ export function ProfileScreen() {
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: surface }}
     behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
-    <ScreenHeader title="Profile" balance={profile?.coins ?? null}><NotificationButton /></ScreenHeader>
+    <ScreenHeader title="Profile" balance={profile?.coins ?? null} />
     <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullProfile} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 16, gap: 16 }}>
-      {profile?.type === 'registered' && <View style={{ backgroundColor: colors.primary + '14', padding: 24,
+      {profile && <View style={{ backgroundColor: colors.primary + '14', padding: 24,
         borderRadius: 24, gap: 8, alignItems: 'center' }}>
         <View>
         <Text style={{ color: colors.background, backgroundColor: colors.primary, fontSize: 30,
           width: 70, lineHeight: 70, textAlign: 'center', borderRadius: 35, fontWeight: '800' }}>
-          {(profile.displayName || profile.email || 'M').charAt(0).toUpperCase()}
+          {profile.type === 'guest' ? 'G' : (profile.displayName || profile.email || 'M').charAt(0).toUpperCase()}
         </Text>
         {pass && <View style={{ position: 'absolute', top: -3, right: -4 }}><VipCrown /></View>}
         </View>
-        <Text style={{ color: text, fontSize: 22, fontWeight: '800' }}>{profile.displayName || 'Member'}</Text>
-        <Text style={{ color: text }}>{profile.email || profile.phone}</Text>
+        <Text style={{ color: text, fontSize: 22, fontWeight: '800' }}>{profile.type === 'guest' ? 'Guest' : profile.displayName || 'Member'}</Text>
+        <Text style={{ color: text }}>{profile.type === 'guest' ? 'Guest ID ' + profile.id : profile.email || profile.phone}</Text>
       </View>}
-      {pass === null && profile && !challenge && !recovering && <ProfileShortcuts />}
+      {pass === null && profile && !challenge && <ProfileShortcuts />}
       {profile?.type === 'registered' && <PasswordPanel account={profile} onSuccess={refresh} />}
       {profile?.type === 'guest' && <>
-        {!challenge && !recovering && <View style={{ gap: 8, backgroundColor: colors.primary + '16', borderRadius: 22, padding: 20 }}>
-          <Text style={{ fontWeight: '700', color: colors.primary }}>Guest  /  {profile.remainingPreviews} free episodes left</Text>
-          <Text style={{ fontSize: 24, fontWeight: '800', color: text }}>
-            {passwordMode ? 'Sign in to Mint Stories' : 'Create an account'}
-          </Text>
-          <Text style={{ color: text, lineHeight: 21 }}>Like, comment and save your favorites.</Text>
-          {profile.remainingPreviews > 0 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <MintCoin /><Text style={[label, { flexShrink: 1 }]}>100 Mint Coins for eligible new members</Text>
-          </View>}
-        </View>}
         {challenge ? <PasswordPanel challenge={challenge} onSuccess={finishSignIn}
           onDuplicate={notice => { setChallenge(undefined); setPasswordMode(true); setMessage(notice); }}
           cancel={() => { setChallenge(undefined); setPasswordMode(true); setMessage(''); }} />
           : <>
-            {!recovering && <>
             {!passwordMode && <ProfileAction title="Sign in with password" disabled={busy}
               onPress={() => { setPasswordMode(true); setMessage(''); }} />}
             <View style={{ flexDirection: 'row', backgroundColor: text + '0D', padding: 4, borderRadius: 16 }}>
@@ -170,18 +156,15 @@ export function ProfileScreen() {
               </View>
               <FieldNotice message={message} />
             </View>
-            </>}
-        {passwordMode ? <PasswordPanel onRecovering={setRecovering} key={phoneMode ? 'phone' : 'email'} destination={destination} contactKey={country.iso + contact} onSuccess={finishSignIn}
+        {passwordMode ? <PasswordPanel key={phoneMode ? 'phone' : 'email'} destination={destination} contactKey={country.iso + contact} onSuccess={finishSignIn}
           cancel={() => { setMessage(''); setGoogleError(''); setPasswordMode(false); }} /> : <>
         <ProfileAction primary disabled={disabled} onPress={() => run(send)}
           title={busy ? 'Please wait...' : phoneMode ? 'Send SMS code' : 'Send email code'} />
         </>}
-          {!recovering && <>
           <Text style={{ textAlign: 'center', color: text, opacity: 0.6 }}>or</Text>
           <ProfileAction title="Continue with Google" disabled={busy || !!googleIssue} onPress={() => run(google)} />
           <FieldNotice message={googleError} />
           {!!googleIssue && <Text style={{ color: text, textAlign: 'center' }}>{googleIssue}</Text>}
-          </>}
         </>}
       </>}
       {!profile && <Pressable disabled={busy || pass === undefined} onPress={() => run(refresh)}>

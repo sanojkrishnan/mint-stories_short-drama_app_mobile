@@ -14,13 +14,12 @@ type Props = {
   contactKey?: string;
   onSuccess: () => Promise<void>;
   cancel?: () => void;
-  onRecovering?: (active: boolean) => void;
   onDuplicate?: (message: string) => void;
 };
 type Mode = 'settings' | 'login' | 'change' | 'reset';
 
-// Share password fields and verification steps across account settings and guest recovery.
-export function PasswordPanel({ account, challenge, destination, contactKey, onSuccess, cancel, onDuplicate, onRecovering }: Props) {
+// Share password fields and verification steps across account settings and guest signup.
+export function PasswordPanel({ account, challenge, destination, contactKey, onSuccess, cancel, onDuplicate }: Props) {
   const { text } = usePalette();
   const [mode, setMode] = useState<Mode>(account ? 'settings' : 'login');
   const [contact, setContact] = useState<Contact>();
@@ -45,7 +44,6 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
     setConfirm('');
     setCode('');
     setVerificationToken('');
-    onRecovering?.(next === 'reset');
     setTarget('');
     setMessage('');
     setMode(next);
@@ -180,10 +178,6 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
       {!login && input('Confirm password', confirm, setConfirm)}
       {!target && <FieldNotice message={feedback} />}
       {button(title, () => run(submit), true, (!login && !password) || (changing && !current))}
-      {login && <Pressable accessibilityRole="button" disabled={busy} onPress={() => run(sendCode)}
-        style={({ pressed }) => ({ alignSelf: 'center', padding: 12, minHeight: 46, marginVertical: -8, opacity: pressed ? 0.6 : 1 })}>
-        <Text style={{ color: text, fontWeight: '600', textDecorationLine: 'underline' }}>Forgot password?</Text>
-      </Pressable>}
       </>}
       {button(login ? 'Create account' : 'Cancel', () => {
         if (login || challenge) cancel?.();

@@ -86,12 +86,13 @@ export function SeriesSummary({ dramaId, total, seriesTitle, featuredCoverUrl, c
 }
 
 const styles = StyleSheet.create({
-  hero: { width: '100%', aspectRatio: 16 / 9, backgroundColor: colors.ink,
+  hero: { marginHorizontal: 8, marginBottom: 8, borderRadius: 18, overflow: 'hidden',
+    aspectRatio: 16 / 9, backgroundColor: colors.ink,
     justifyContent: 'flex-end', padding: 18, gap: 5 },
   title: { color: colors.background, fontSize: 24, lineHeight: 28, letterSpacing: -0.5,
     fontWeight: '800', textShadowColor: colors.playerBlack, textShadowRadius: 5 },
   meta: { color: colors.background, fontSize: 13, fontWeight: '600' },
-  body: { marginHorizontal: 18, gap: 9, paddingTop: 14 },
+  body: { marginHorizontal: 18, gap: 9, paddingTop: 6 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { backgroundColor: colors.primary + '18', fontSize: 12, fontWeight: '600',
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 9 },

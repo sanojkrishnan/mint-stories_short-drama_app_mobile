@@ -27,12 +27,13 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
   const styles = useStyles();
   const insets = useSafeAreaInsets();
 
+  const closing = useRef(false);
   const entrance = useRef(new Animated.Value(0)).current;
 
   // Move only the sheet while keeping the paused video stationary.
   useEffect(() => {
     const motion = Animated.timing(entrance, {
-      toValue: 1, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+      toValue: 1, duration: 230, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true,
     });
     motion.start();
     return () => motion.stop();
@@ -40,7 +41,13 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
 
   // Return to the same episode.
   function close() {
-    setVisible(false);
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(entrance, {
+      toValue: 0, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setVisible(false);
+    });
   }
 
   // Mark unavailable and locked episodes before selection.
@@ -52,7 +59,7 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
 
     // Select this episode and close the sheet.
     function choose() {
-      selectEpisode(number);
+      if (!closing.current) selectEpisode(number);
     }
 
     return (
@@ -73,7 +80,7 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
     <Modal visible transparent animationType="none" onRequestClose={close}>
       <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Dismiss drama details" />
       <Animated.View style={[styles.sheet, { opacity: entrance, transform: [{
-        translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [96, 0] }),
+        translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [56, 0] }),
       }] }]}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 18 + insets.bottom }}>
           <SeriesSummary key={dramaId} dramaId={dramaId} total={total} seriesTitle={seriesTitle}
@@ -101,9 +108,9 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   pendingTile: { borderColor: palette.unavailable, backgroundColor: palette.unavailable + '10' },
   pendingNumber: { color: palette.unavailable },
   backdrop: { flex: 1, backgroundColor: 'transparent' },
-  sheet: { height: '82%', backgroundColor: palette.surface, overflow: 'hidden',
+  sheet: { height: '82%', paddingTop: 8, backgroundColor: palette.surface, overflow: 'hidden',
     borderTopLeftRadius: 26, borderTopRightRadius: 26 },
-  close: { position: 'absolute', top: 12, right: 12, backgroundColor: colors.playerBlack + '88',
+  close: { position: 'absolute', top: 20, right: 20, backgroundColor: colors.playerBlack + '88',
     width: 38, height: 38, borderRadius: 19, justifyContent: 'center', alignItems: 'center' },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginHorizontal: 18, marginTop: 8, marginBottom: 12 },

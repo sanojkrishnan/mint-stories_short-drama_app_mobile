@@ -12,7 +12,7 @@ export function usePlayerControls() {
   return controls;
 }
 
-// Fade only the player controls. The VIP shortcut and bottom navigation stay fixed.
+// Fade only the player controls. The VIP shortcut and bottom bar stay visible.
 export function PlayerControls({ children, continued = false }: { children: ReactNode; continued?: boolean }) {
   const [drawerActive, setDrawerActive] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);

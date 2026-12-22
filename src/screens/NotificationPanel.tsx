@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import { usePagedList } from '../catalogue/usePagedList';
 import { Spinner } from '../loading/Spinner';
 import { clearNotifications, getUnreadNotifications, openNotification, type ReleaseNotice } from '../services/notifications';
@@ -11,24 +10,8 @@ import { colors } from '../theme/colors';
 
 type Tabs = { Home: { screen: 'Drama'; params: { dramaId: string }; initial: false } };
 
-// Mount the unread list only while the viewer is using it.
-export function NotificationButton() {
-  const { text } = usePalette();
-  const [visible, setVisible] = useState(false);
-  return <>
-    <Pressable accessibilityRole="button" accessibilityLabel="Unread notifications"
-      onPress={() => setVisible(true)} style={styles.button}>
-      <Svg width={24} height={24} viewBox="0 0 24 24">
-        <Path d="M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4ZM10 21q2 2 4 0M12 2v1"
-          fill="none" stroke={text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    </Pressable>
-    {visible && <NotificationPanel close={() => setVisible(false)} />}
-  </>;
-}
-
-// Leave receipts unchanged when someone just looks through the list.
-function NotificationPanel({ close }: { close: () => void }) {
+// Load unread notifications only when the viewer opens the panel.
+export function NotificationPanel({ close }: { close: () => void }) {
   const navigation = useNavigation<NavigationProp<Tabs>>();
   const { surface, text } = usePalette();
   const insets = useSafeAreaInsets();

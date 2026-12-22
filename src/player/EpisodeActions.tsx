@@ -85,9 +85,6 @@ export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailU
   async function performAction(action: keyof typeof paths) {
     if (!state || busy) return;
     if (action === 'comments') return setCommenting(true);
-    if (state.guest && action !== 'share') {
-      return Alert.alert('Sign in required', 'Open Profile to sign in and like, comment or save.');
-    }
     setBusy(true);
     try {
       if (action === 'like') updateState(await setEpisodeLike(episodeId, !state.liked));
@@ -149,12 +146,12 @@ export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailU
   return (
     <View style={banner ? styles.row : styles.rail}>
       {state ? <>
+        {button('like', (state.liked ? 'Unlike' : 'Like') + ', ' + state.likeCount, state.likeCount, state.liked)}
+        {button('comments', 'Comments, ' + state.commentCount, state.commentCount)}
         {button('favorite', (state.favorite ? 'Remove saved series' : 'Save series') + ', ' + state.saveCount + ' saves',
           state.saveCount, state.favorite)}
-        {button('comments', 'Comments, ' + state.commentCount, state.commentCount)}
-        {button('like', (state.liked ? 'Unlike' : 'Like') + ', ' + state.likeCount, state.likeCount, state.liked)}
         {button('share', 'Share series, ' + state.shareCount + ' shares in seven days', state.shareCount)}
-        {commenting && <CommentsSheet guest={state.guest} episodeId={episodeId} close={closeComments} added={addedComment} />}
+        {commenting && <CommentsSheet episodeId={episodeId} close={closeComments} added={addedComment} />}
       </> : failed ? (
         <Pressable accessibilityRole="button" style={styles.button} onPress={retry}>
           <Text style={styles.caption}>Retry</Text>

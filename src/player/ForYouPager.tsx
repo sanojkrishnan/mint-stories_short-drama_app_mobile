@@ -1,3 +1,4 @@
+import { usePagerLayout } from './usePagerLayout';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -27,10 +28,8 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
   const { panel, text } = usePalette();
   const navigation = useNavigation<ForYouProps['navigation']>();
   const { timer, scrubbing, drawerActive } = usePlayerControls();
-  const list = useRef<FlatList<Opener>>(null);
   const cursor = useRef<string | null>(null);
   const request = useRef<AbortController | null>(null);
-  const [height, setHeight] = useState(0);
   const [index, setIndex] = useState(0);
   const [pending, setPending] = useState(false);
   const [picker, setPicker] = useState<PlayerProps['route']['params']>();
@@ -47,6 +46,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
 
   const { items, phase, hasMore, loadMore, retry } = usePagedList(load);
   const current = items[index];
+  const { list, height, measure, contentReady, cancelAlignment } = usePagerLayout<Opener>(index, commenting);
 
   // Discard late picker results after leaving the tab.
   useEffect(() => () => request.current?.abort(), []);
@@ -67,6 +67,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
   useEffect(() => {
     if (!pending || commenting || opening || picker || scrubbing || drawerActive) return;
     if (items[index + 1]) {
+      cancelAlignment();
       list.current?.scrollToOffset({ offset: (index + 1) * height, animated: true });
     } else if (hasMore && phase !== 'failed') loadMore();
     else {
@@ -111,17 +112,11 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
     </View>;
   }
 
-  return <View style={{ flex: 1, backgroundColor: colors.playerBlack }} onLayout={event => {
-    const size = event.nativeEvent.layout.height;
-    if (!commenting && size > 0 && size !== height) {
-      setHeight(size);
-      if (height) list.current?.scrollToOffset({ offset: size * index, animated: false });
-    }
-  }}>
-    {height > 0 && !!current && <FlatList ref={list} data={items} keyExtractor={item => item._id}
+  return <View style={{ flex: 1, backgroundColor: colors.playerBlack }} onLayout={measure}>
+    {height > 0 && !!current && <FlatList ref={list} onContentSizeChange={contentReady} data={items} keyExtractor={item => item._id}
       pagingEnabled bounces={false} initialNumToRender={2} windowSize={3} showsVerticalScrollIndicator={false}
       scrollEnabled={!drawerActive && !scrubbing && !commenting && !opening && !picker}
-      onScrollBeginDrag={() => { settle.begin(); timer.reveal(); setPending(false); }}
+      onScrollBeginDrag={() => { cancelAlignment(); settle.begin(); timer.reveal(); setPending(false); }}
       onScroll={settle.observe} scrollEventThrottle={16} onScrollEndDrag={settle.release}
       onMomentumScrollEnd={settle.finish} onEndReached={loadMore} onEndReachedThreshold={3}
       getItemLayout={(_, position) => ({ index: position, length: height, offset: height * position })}

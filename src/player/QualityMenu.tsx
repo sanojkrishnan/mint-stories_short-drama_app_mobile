@@ -11,8 +11,10 @@ import { usePalette } from '../theme/ThemeProvider';
 type Setting = 'speed' | 'quality';
 export type QualityControl = { open: (setting: Setting) => void; quality: string };
 
-// Reserve the tab bar height even as the next episode loads.
-export function PlaybackBar({ speed, control, buyCoins }: { speed: number; control?: QualityControl; buyCoins?: () => void }) {
+const playbackBarHeight = 64;
+
+// Keep the controls at a stable height above the bottom safe area.
+export function PlaybackBar({ speed, control, buyCoins, guest }: { guest: boolean; speed: number; control?: QualityControl; buyCoins?: () => void }) {
   const insets = useSafeAreaInsets();
   const quality = control?.quality === 'auto' ? 'Auto' : control?.quality;
   return (
@@ -27,8 +29,8 @@ export function PlaybackBar({ speed, control, buyCoins }: { speed: number; contr
         onPress={() => control?.open('quality')}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>Quality  {quality ?? '—'}</Text>
       </Pressable>
-      {buyCoins && <Pressable accessibilityRole="button" accessibilityLabel="Buy Mint Coins" disabled={!control} onPress={buyCoins}
-        style={{ marginLeft: 'auto', minHeight: 49, justifyContent: 'center' }}>
+      {buyCoins && <Pressable accessibilityRole="button" accessibilityLabel="Buy Mint Coins" disabled={!control && !guest} onPress={buyCoins}
+        style={{ marginLeft: 'auto', minHeight: playbackBarHeight, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8,
           paddingVertical: 6, borderRadius: 16, backgroundColor: colors.coinGold }}>
           <MintCoin size={19} />
@@ -172,7 +174,7 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
 }
 
 const styles = StyleSheet.create({
-  trigger: { minHeight: 49, paddingHorizontal: 9, flexShrink: 1, justifyContent: 'center' },
+  trigger: { minHeight: playbackBarHeight, paddingHorizontal: 9, flexShrink: 1, justifyContent: 'center' },
   value: { color: colors.background, fontSize: 14, fontWeight: '600' },
   backdrop: { flex: 1 },
   panel: { maxHeight: '80%', padding: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, gap: 10 },

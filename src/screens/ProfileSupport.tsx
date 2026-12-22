@@ -1,3 +1,4 @@
+import { NotificationPanel } from './NotificationPanel';
 import { GooglePlayRating } from './GooglePlayRating';
 import { useVip } from '../services/VipMembership';
 import { useState } from 'react';
@@ -9,6 +10,7 @@ import { usePalette } from '../theme/ThemeProvider';
 import { ProfileAction } from './ProfileAction';
 
 const options = {
+  notifications: { title: 'Notifications', path: 'M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4ZM10 21q2 2 4 0M12 2v1' },
   contact: { title: 'Contact us', path: 'M3 5H21V19H3ZM3 6L12 13L21 6' },
   feedback: { title: 'Send feedback', path: 'M3 4H21V17H10L5 21V17H3ZM7 9H17M7 13H13' },
 };
@@ -36,7 +38,7 @@ export function ProfileSupport() {
 
   // Retain the draft on failure and confirm only after the server saves it.
   async function submit() {
-    if (busy || !kind) return;
+    if (busy || !kind || kind === 'notifications') return;
     if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError('Enter a valid reply email.');
     if (!message.trim()) return setError('Please write a message.');
     setBusy(true);
@@ -66,10 +68,12 @@ export function ProfileSupport() {
   }
 
   return <View style={{ borderRadius: 18, backgroundColor: colors.primary + '12' }}>
+    {row('notifications')}
     {row('contact')}
     {row('feedback')}
     <GooglePlayRating />
-    {kind && <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) close(); }}>
+    {kind === 'notifications' && <NotificationPanel close={close} />}
+    {kind && kind !== 'notifications' && <Modal transparent animationType="fade" onRequestClose={() => { if (!busy) close(); }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: colors.ink + 'AA' }}>
         <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: '90%', backgroundColor: surface, borderRadius: 22 }}

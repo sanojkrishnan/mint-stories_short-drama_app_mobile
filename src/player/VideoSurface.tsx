@@ -51,7 +51,7 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
   const progress = useEvent(player, 'timeUpdate');
   const duration = Number.isFinite(player.duration) ? player.duration : 0;
   const position = progress?.currentTime ?? 0;
-  const picture = usePictureInPicture(source.vipUntil);
+  const picture = usePictureInPicture();
   const autoPicture = picture.allowed && !suspended && isPlaying;
   const foreground = usePlaybackProgress(player, status, session, picture.active);
   // Release the temporary rate on interruption even if the finger never lifts.
@@ -71,10 +71,7 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
   const window = useWindowDimensions();
   const [viewport, setViewport] = useState({ width: window.width, height: window.height });
   const space = viewport.width >= 320 && viewport.height >= 540;
-  // Cover the inline viewport while retaining a 9:16 native surface for Android PiP.
-  const frameWidth = picture.active
-    ? Math.min(viewport.width, viewport.height * 9 / 16)
-    : Math.max(viewport.width, viewport.height * 9 / 16);
+  const pictureWidth = Math.min(viewport.width, viewport.height * 9 / 16);
 
   const mounted = useRef(true);
   // Ignore late acknowledgements after a swipe or exit.
@@ -149,8 +146,10 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
       <VideoView ref={picture.view} allowsPictureInPicture={picture.allowed}
         startsPictureInPictureAutomatically={autoPicture}
         onPictureInPictureStart={picture.started} onPictureInPictureStop={picture.stopped}
-        surfaceType="textureView" useExoShutter={false} player={player} style={{ backgroundColor: colors.playerBlack, width: frameWidth, aspectRatio: 9 / 16, position: 'absolute',
-          left: (viewport.width - frameWidth) / 2, top: (viewport.height - frameWidth * 16 / 9) / 2 }}
+        surfaceType="textureView" useExoShutter={false} player={player}
+        style={picture.active ? { position: 'absolute', width: pictureWidth, aspectRatio: 9 / 16,
+          left: (viewport.width - pictureWidth) / 2, top: (viewport.height - pictureWidth * 16 / 9) / 2 }
+          : StyleSheet.absoluteFill}
         onFirstFrameRender={onFirstFrame} contentFit="cover" nativeControls={false} />
       <Pressable style={styles.tap} onPress={togglePlayback} accessibilityRole="button"
         accessibilityLabel={hidden ? 'Show controls' : isPlaying ? 'Pause' : 'Play'}>

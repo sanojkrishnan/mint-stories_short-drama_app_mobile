@@ -1,3 +1,4 @@
+import { usePurchaseAccess } from './usePurchaseAccess';
 import { useVip } from '../services/VipMembership';
 import { VipPlans } from './VipPlans';
 import { useState } from 'react';
@@ -23,7 +24,7 @@ async function purchase(wallet: Wallet, product: Product) {
     throw new Error('This offer is unavailable at the listed price.');
   }
   const before = await getWallet();
-  if (before.userId !== wallet.userId) throw new Error('Refresh your account before purchasing.');
+  if (!before.canPurchase || before.userId !== wallet.userId) throw new Error('Refresh your account before purchasing.');
   const available = before.products.some(entry => {
     const current = entry.offer ?? entry;
     return current.id === product.id && current.price === product.price;
@@ -45,11 +46,12 @@ async function purchase(wallet: Wallet, product: Product) {
 export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, confirmed }: Props) {
   const { surface, goldText, dark, panel } = usePalette();
   const { update } = useVip();
+  const canPurchase = usePurchaseAccess();
   const [message, setMessage] = useState('');
 
   // Disable wallet actions while the native purchase sheet is open.
   async function buy(product: Product) {
-    if (busy) return;
+    if (busy || !canPurchase(wallet.canPurchase === true)) return;
     setBusy(true);
     setMessage('Waiting for store confirmation...');
     try {

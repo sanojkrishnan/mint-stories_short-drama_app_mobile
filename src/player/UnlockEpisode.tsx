@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MintCoin, mintAmount } from '../theme/MintCoin';
-import { Pressable, StyleSheet, Button, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MintCoinLoader } from '../loading/MintCoinLoader';
 import { UnlockOptions } from './UnlockOptions';
 import { StoreOffers } from '../screens/StoreOffers';
@@ -11,10 +11,10 @@ import { usePalette } from '../theme/ThemeProvider';
 import { unlockWithCoins } from '../services/playback';
 import { getWallet, watchAd, type Wallet } from '../services/rewards';
 
-type Props = { onSpent: (amount: number) => void; number: number; guest: boolean; episodeId: string; retry: () => void };
+type Props = { onSpent: (amount: number) => void; number: number; episodeId: string; retry: () => void };
 
 // Offer an explicit unlock choice before charging or starting an ad.
-export function UnlockEpisode({ number, guest, episodeId, retry, onSpent }: Props) {
+export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
   const { text } = usePalette();
   const navigation = useNavigation<PlayerProps['navigation']>();
   const route = useRoute<PlayerProps['route'] | ForYouProps['route']>();
@@ -27,7 +27,6 @@ export function UnlockEpisode({ number, guest, episodeId, retry, onSpent }: Prop
 
   // Show current price and verified progress.
   useEffect(() => {
-    if (guest) return;
     let active = true;
     setError('');
 
@@ -46,7 +45,7 @@ export function UnlockEpisode({ number, guest, episodeId, retry, onSpent }: Prop
 
     void loadBalance();
     return () => { active = false; };
-  }, [guest, attempt]);
+  }, [attempt]);
 
   // Retry playback after confirmation.
   async function unlock(ad: boolean) {
@@ -78,12 +77,7 @@ export function UnlockEpisode({ number, guest, episodeId, retry, onSpent }: Prop
   const watched = wallet?.watched.filter(id => id === episodeId).length ?? 0;
   return <View style={styles.screen}>
     <View style={styles.center}>
-      {guest && <>
-        <Text style={styles.title}>Sign in to keep watching</Text>
-        <Button title="Sign in" color={colors.primary} disabled={busy}
-          onPress={() => navigation.getParent()?.navigate('Profile')} />
-      </>}
-      {!guest && !wallet && !error && <MintCoinLoader onVideo />}
+      {!wallet && !error && <MintCoinLoader onVideo />}
       {wallet && <>
         <Text style={styles.title}>Unlock episode {number}</Text>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(true)}

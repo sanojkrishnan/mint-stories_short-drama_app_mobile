@@ -52,7 +52,7 @@ function renderHeader({ navigation, options }: NativeStackHeaderProps) {
 // Share detail and playback routes across catalogue tabs.
 function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
   return (
-    <Stack.Navigator initialRouteName={start} screenOptions={{ header: renderHeader }}>
+    <Stack.Navigator initialRouteName={start} screenOptions={{ header: renderHeader, animation: 'fade' }}>
       <Stack.Screen name="Catalogue" component={HomeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Browse" component={ForYouScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Saved" component={LibraryScreen} options={{ headerShown: false }} />
@@ -61,7 +61,7 @@ function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
       <Stack.Screen name="Player" component={PlayerScreen} options={({ route }) => ({
         headerShown: false,
         // The pager has already moved a full screen for a manual swipe.
-        animation: route.params.swipedToSeries ? 'none' : route.params.continued ? 'slide_from_bottom' : 'default',
+        animation: route.params.swipedToSeries ? 'none' : route.params.continued ? 'slide_from_bottom' : 'fade',
         animationTypeForReplace: 'push',
       })} />
     </Stack.Navigator>

@@ -4,7 +4,7 @@ import { apiClient, type ApiResponse } from './apiClient';
 export type Membership = { vipStartedAt?: string | null; vipUntil?: string | null };
 type Profile = Membership & {
   hasPassword?: boolean; googleWebClientId?: string | null; type: 'guest' | 'registered';
-  email?: string; phone?: string; coins: number; remainingPreviews: number; displayName?: string;
+  email?: string; phone?: string; id: string; coins: number; signupBonus: number; displayName?: string;
 };
 type Pass = { vipStartedAt?: string | null; vipUntil: string };
 type Status = {

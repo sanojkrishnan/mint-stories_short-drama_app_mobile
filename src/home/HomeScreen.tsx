@@ -1,3 +1,4 @@
+import { ResumeCatalogue } from './ResumeCard';
 import { useOpenSeries } from '../player/useOpenSeries';
 import { VideoLoader } from '../loading/VideoLoader';
 import { waitForViews } from '../services/progress';
@@ -5,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useReleaseAlerts } from './useReleaseAlerts';
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
 import { ScreenHeader } from '../screens/ScreenHeader';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getHome, type Channel, type HomeData } from '../services/home';
@@ -20,6 +21,7 @@ export function HomeScreen({ navigation }: HomeProps) {
   useReleaseAlerts(navigation);
   const styles = useStyles();
   const palette = usePalette();
+  const shareCatalogue = useContext(ResumeCatalogue);
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<HomeData>();
   const [loading, setLoading] = useState(true);
@@ -41,6 +43,7 @@ export function HomeScreen({ navigation }: HomeProps) {
       const home = await getHome(controller.signal);
       if (!controller.signal.aborted) {
         setData(home);
+        shareCatalogue(home);
         // Discard appended pages when a new preview arrives.
         setRevision(previous => previous + 1);
       }
@@ -54,7 +57,7 @@ export function HomeScreen({ navigation }: HomeProps) {
   // Retain the catalogue until the viewer pulls to refresh.
   useEffect(() => {
     void reload();
-    // Stop all catalogue and history lookups.
+    // Cancel the pending catalogue request.
     return () => request.current?.abort();
   }, []);
 
@@ -79,7 +82,7 @@ export function HomeScreen({ navigation }: HomeProps) {
   function renderChannel(channel: Channel) {
     return (
       <View key={channel.id}
-        // Recalculate after layout changes, including history appearing or disappearing.
+        // Recalculate after layout changes.
         onLayout={({ nativeEvent }) => { offsets.current.set(channel.id, nativeEvent.layout.y); }}>
         <StoryStrip key={revision} rowId={channel.id} stories={channel.dramas} title={channel.title} open={openDrama} />
       </View>
@@ -113,13 +116,8 @@ export function HomeScreen({ navigation }: HomeProps) {
             {data.channels.map(renderChip)}
           </ScrollView>
         )}
-        {data && (data.history.length > 0 || data.moreHistory) && <StoryStrip key={'history-' + revision} rowId="history"
-          more={data.moreHistory} stories={data.history} title="Continue watching" open={openDrama} />}
-        {data?.historyFailed && !failed && !loading && (
-          <HomeNotice message="Some watch history couldn’t load." retry={reload} />
-        )}
         {hasCatalogue && data.channels.map(renderChannel)}
-        {data && !hasCatalogue && !data.history.length && !data.historyFailed && !failed && (
+        {data && !hasCatalogue && !failed && (
           <HomeNotice empty message="No stories yet. Check back soon." retry={reload} />
         )}
       </ScrollView>

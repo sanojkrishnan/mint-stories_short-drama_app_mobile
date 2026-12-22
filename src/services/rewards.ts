@@ -5,7 +5,7 @@ import { apiClient, type ApiResponse } from './apiClient';
 export type Task = { queue?: "video" | "follow"; builtin?: string; count?: number; limit?: number; _id: string; title: string; kind: 'ad' | 'manual'; url?: string; coins: number };
 export type Product = { id: string; title?: string; days?: number; coins?: number; price: number;
   offer?: Product & { expiresAt: string } };
-export type Wallet = { vipStartedAt?: string | null; vipUntil: string | null; products: Product[]; purchaseCount: number; checkin: { date: string; day: number; claimed: boolean; coins: number[] }; userId: string; coins: number; tasks: Task[]; serverTime: number;
+export type Wallet = { canPurchase: boolean; vipStartedAt?: string | null; vipUntil: string | null; products: Product[]; purchaseCount: number; checkin: { date: string; day: number; claimed: boolean; coins: number[] }; userId: string; coins: number; tasks: Task[]; serverTime: number;
   waits: { queue: 'video' | 'follow'; count: number; limit: number; available: number }[];
   feedbackCoins: number; price: number; freeEpisodes: number; ads: number; watched: string[]; unlocks: string[] };
 

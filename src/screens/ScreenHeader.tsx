@@ -7,6 +7,10 @@ import { ThemeToggle } from '../theme/ThemeToggle';
 import { useVip } from '../services/VipMembership';
 import { CoinBalance } from './CoinBalance';
 
+const headerPadding = 12;
+const headerRowHeight = 46;
+export const headerContentHeight = headerPadding + headerRowHeight;
+
 type Props = {
   title: ReactNode;
   balance?: number | null;
@@ -22,7 +26,7 @@ export function ScreenHeader({ title, balance, children, back }: Props) {
   const { surface, text } = usePalette();
   const available = width - left - right;
   const fontSize = available < 350 ? 18 : available < 390 ? 22 : 26;
-  return <View style={{ backgroundColor: surface, paddingTop: top + 12 }}>
+  return <View style={{ backgroundColor: surface, paddingTop: top + headerPadding }}>
     <View style={[styles.row, { paddingLeft: back ? 4 : 20 }]}>
       {back && <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={styles.action}>
         <Svg width={24} height={24} viewBox="0 0 24 24">
@@ -39,7 +43,7 @@ export function ScreenHeader({ title, balance, children, back }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { height: 46, paddingRight: 10, flexDirection: 'row', alignItems: 'center' },
+  row: { height: headerRowHeight, paddingRight: 10, flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, fontWeight: '800', letterSpacing: -0.5, includeFontPadding: false },
   action: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
 });

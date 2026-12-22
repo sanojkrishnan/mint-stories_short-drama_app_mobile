@@ -1,10 +1,11 @@
+import { usePagerLayout } from './usePagerLayout';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SeriesTarget } from './useNextSeries';
 import { SeriesIntro } from './SeriesIntro';
 import { usePageSettlement } from './usePageSettlement';
 import { useEpisodeWindow } from './useEpisodeWindow';
 import { VideoLoader } from '../loading/VideoLoader';
-import { Pressable, FlatList, StyleSheet, Text, View, type LayoutChangeEvent,
+import { Pressable, FlatList, StyleSheet, Text, View,
   type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { getEpisodeAccess, type Episode } from '../services/drama';
 import { colors } from '../theme/colors';
@@ -32,9 +33,7 @@ type Props = {
 export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCoverUrl, title, commenting, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
   const { timer, scrubbing, drawerActive } = usePlayerControls();
   const target = useRef<number | null>(null);
-  const list = useRef<FlatList<number>>(null);
   const [following, setFollowing] = useState<SeriesTarget>();
-  const [height, setHeight] = useState(0);
   const [current, setCurrent] = useState(initialNumber);
   const [sliding, setSliding] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -86,21 +85,13 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
   const { available, failed, loading, retry } = useEpisodeWindow(dramaId, current, episodes, total);
   const count = Math.max(total, initialNumber, episodes.at(-1)?.episodeNumber ?? 0);
   const currentIndex = numbers.indexOf(current);
+  const { list, height, measure, contentReady, checkOffset, cancelAlignment } = usePagerLayout<number>(currentIndex, commenting);
   const missing = !available.has(current) && (!loading || failed);
 
   // Never leave navigation hidden when fetching the next page fails.
   useEffect(() => {
     if (missing) timer.stop();
   }, [missing, timer]);
-
-  // Measure the actual viewport after system bars and navigation settle.
-  function measure(event: LayoutChangeEvent) {
-    const nextHeight = event.nativeEvent.layout.height;
-    if (!commenting && nextHeight > 0 && nextHeight !== height) {
-      setHeight(nextHeight);
-      if (height) list.current?.scrollToOffset({ offset: nextHeight * currentIndex, animated: false });
-    }
-  }
 
   // Compute offsets for distant jumps without rendering intermediate players.
   function layout(_: unknown, index: number) {
@@ -110,6 +101,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
   // Select the page where native vertical paging stopped.
   function finishSwipe(index: number) {
     if (commenting || scrubbing || drawerActive) return;
+    if (dragOrigin.current === null && target.current === null) return;
     target.current = null;
     setSliding(false);
     if (following && index === numbers.length && dragOrigin.current === count && current === count) {
@@ -130,6 +122,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
 
   // Some native programmatic scrolls finish without a momentum event.
   function observeSlide(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    checkOffset(event);
     settle.observe(event);
     const destination = target.current;
     if (!destination) return;
@@ -143,6 +136,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
 
   // Let a manual drag override automatic advancement.
   function beginDrag() {
+    cancelAlignment();
     settle.begin();
     dragOrigin.current = current;
     setAutomaticTarget(undefined);
@@ -159,6 +153,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
     request.current?.abort();
     setPicking(false);
     if (number === current) return;
+    cancelAlignment();
     dragOrigin.current = null;
     setAutomaticTarget(automatic && number === current + 1 ? number : undefined);
     const adjacent = Math.abs(index - currentIndex) === 1;
@@ -212,7 +207,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
   return (
     <View style={styles.container} onLayout={measure}>
       {height > 0 && (
-        <FlatList scrollEnabled={!commenting && !scrubbing && !drawerActive} ref={list} data={numbers} pagingEnabled initialScrollIndex={eligible.indexOf(initialNumber)}
+        <FlatList scrollEnabled={!commenting && !scrubbing && !drawerActive} ref={list} onContentSizeChange={contentReady} data={numbers} pagingEnabled initialScrollIndex={eligible.indexOf(initialNumber)}
           ListFooterComponent={following && current === count ?
             <View style={{ height }}><SeriesIntro title={following.title} loading /></View> : undefined}
           initialNumToRender={3} windowSize={3} getItemLayout={layout} renderItem={renderPage}

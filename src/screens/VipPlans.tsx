@@ -44,7 +44,6 @@ const benefits = [
   ['No ads', 'M4 4l16 16 M8 5h13v14h-1 M16 19H3V5h1'],
   ['All episodes', 'M5 11V8a7 7 0 0 1 14 0 M4 11h16v10H4z M12 15v2'],
   ['1080p Full HD', 'M2 4h20v14H2z M8 21h8 M6 8v6 M10 8v6 M6 11h4 M14 8h2a3 3 0 0 1 0 6h-2z'],
-  ['Picture in picture', 'M2 4h20v16H2z M11 11h8v6h-8z'],
   ['No extra fees', 'M3 5h18v16H3z M7 3v4 M17 3v4 M8 14l3 3 5-6'],
   ['No auto-renewal', 'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20 M12 6v6l4 2'],
 ];
@@ -77,7 +76,7 @@ export function VipPlans({ products, vipStartedAt, vipUntil, busy, guest, select
         <Text style={[styles.description, { flex: 1, fontSize: 13, fontWeight: '700' }]}>{title}</Text>
       </View>)}
     </View>
-    <Text style={styles.description}>1080p is available on supported episodes. Picture in picture requires a supported device.</Text>
+    <Text style={styles.description}>1080p is available on supported episodes.</Text>
     {vipUntil ? <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.coinGold + '50', paddingTop: 14 }}>
       <Text style={styles.description}>Activated</Text>
       <Text style={styles.heading}>{vipStartedAt ? new Date(vipStartedAt).toLocaleString() : 'Date unavailable'}</Text>

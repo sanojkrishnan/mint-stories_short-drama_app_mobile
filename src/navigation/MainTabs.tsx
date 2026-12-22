@@ -1,3 +1,6 @@
+import { ResumeCard, ResumeCatalogue } from '../home/ResumeCard';
+import type { HomeData } from '../services/home';
+import { useSeriesOpener } from '../player/useOpenSeries';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useVip } from '../services/VipMembership';
@@ -8,7 +11,7 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { usePalette } from '../theme/ThemeProvider';
 import { ForYouStack, HomeStack, LibraryStack } from './HomeStack';
 import { DefaultTheme, NavigationContainer, type ParamListBase, useNavigationContainerRef } from '@react-navigation/native';
-import { createBottomTabNavigator, type BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator, type BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme/colors';
 
@@ -30,6 +33,8 @@ function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: bool
   const iconSize = 42;
   return {
     headerShown: false,
+    animation: 'fade',
+    transitionSpec: { animation: 'timing', config: { duration: 160 } },
     tabBarActiveTintColor: colors.primary,
     tabBarLabelStyle: { fontWeight: '600', fontSize: 12 },
     tabBarStyle: playing ? { display: 'none' } : { elevation: 0, shadowOpacity: 0, borderTopWidth: 1 },
@@ -54,9 +59,18 @@ export function MainTabs() {
   const palette = usePalette();
   const navigation = useNavigationContainerRef<ParamListBase>();
   const [playing, setPlaying] = useState(false);
+  const [footerTop, setFooterTop] = useState(0);
+  const [catalogue, setCatalogue] = useState<HomeData>();
+  const { openDrama, opening, cancel } = useSeriesOpener(params => {
+    const state = navigation.getRootState();
+    if (!state) return;
+    const tab = state.routes[state.index].name;
+    navigation.navigate(tab === 'Library' ? 'Library' : 'Home', { screen: 'Player', params, initial: false });
+  });
 
   // Let the focused player own the bottom bar.
   function syncPlayer() {
+    cancel();
     const name = navigation.getCurrentRoute()?.name;
     setPlaying(name === 'Player' || name === 'Browse');
   }
@@ -70,17 +84,30 @@ export function MainTabs() {
     },
   };
   return (
-    <NavigationContainer ref={navigation} theme={theme} onReady={syncPlayer} onStateChange={syncPlayer}>
-      <Tabs.Navigator screenOptions={props => tabOptions(props, pass === undefined ? undefined : !!pass, playing, palette.surface)}>
-        <Tabs.Screen name="Home" component={HomeStack} />
-        <Tabs.Screen name="ForYou" component={ForYouStack} options={{ title: 'For You', popToTopOnBlur: true }} />
-        <Tabs.Screen name="Rewards" component={RewardsScreen} options={{
-          title: pass === undefined ? '' : pass ? 'VIP Pass' : 'Rewards',
-          tabBarLabelStyle: { fontSize: 12, fontWeight: '800', color: colors.primary },
-        }} />
-        <Tabs.Screen name="Library" component={LibraryStack} />
-        <Tabs.Screen name="Profile" component={ProfileScreen} />
-      </Tabs.Navigator>
-    </NavigationContainer>
+    <ResumeCatalogue.Provider value={setCatalogue}>
+      <NavigationContainer ref={navigation} theme={theme} onReady={syncPlayer} onStateChange={syncPlayer}>
+        <Tabs.Navigator
+          tabBar={props => (
+            <View onLayout={({ nativeEvent: { layout } }) => {
+              // Keep the last visible height while playback hides the footer.
+              if (layout.height > 0 && layout.y > 0) setFooterTop(layout.y);
+            }}>
+              <BottomTabBar {...props} />
+            </View>
+          )}
+          screenOptions={props => tabOptions(props, pass === undefined ? undefined : !!pass, playing, palette.surface)}>
+          <Tabs.Screen name="Home" component={HomeStack} />
+          <Tabs.Screen name="ForYou" component={ForYouStack} options={{ title: 'For You', popToTopOnBlur: true }} />
+          <Tabs.Screen name="Rewards" component={RewardsScreen} options={{
+            title: pass === undefined ? '' : pass ? 'VIP Pass' : 'Rewards',
+            tabBarLabelStyle: { fontSize: 12, fontWeight: '800', color: colors.primary },
+          }} />
+          <Tabs.Screen name="Library" component={LibraryStack} />
+          <Tabs.Screen name="Profile" component={ProfileScreen} />
+        </Tabs.Navigator>
+      </NavigationContainer>
+      <ResumeCard catalogue={catalogue} hidden={playing || !footerTop} footerTop={footerTop}
+        cancel={cancel} open={openDrama} busy={opening} />
+    </ResumeCatalogue.Provider>
   );
 }

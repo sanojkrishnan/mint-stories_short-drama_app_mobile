@@ -1,4 +1,4 @@
-import { useVip } from '../services/VipMembership';
+import { useIsFocused } from '@react-navigation/native';
 import { useOpenSeries } from '../player/useOpenSeries';
 import { VideoLoader } from '../loading/VideoLoader';
 import { Spinner } from '../loading/Spinner';
@@ -16,12 +16,11 @@ import { colors } from '../theme/colors';
 
 const segments: Record<Segment, string> = { favorites: 'Favorites', history: 'Watch history' };
 
-// Keep the saved list mounted until an explicit refresh or account change.
+// Mount only the selected list on entry so playback changes appear immediately.
 export function LibraryScreen({ navigation }: LibraryProps) {
   const styles = useStyles();
-  const { profile } = useVip();
+  const focused = useIsFocused();
   const [segment, setSegment] = useState<Segment>('favorites');
-  const [historyOpened, setHistoryOpened] = useState(false);
   const [removing, setRemoving] = useState('');
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -32,9 +31,8 @@ export function LibraryScreen({ navigation }: LibraryProps) {
   function renderSegment(value: Segment) {
     const selected = segment === value;
 
-    // Mount history only after the first explicit request.
+    // Keep the selected section when returning from the player.
     function selectSegment() {
-      if (value === 'history') setHistoryOpened(true);
       setSegment(value);
       setError('');
     }
@@ -85,14 +83,9 @@ export function LibraryScreen({ navigation }: LibraryProps) {
         {renderSegment('history')}
       </View>
       {favorites && !!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      <View style={{ flex: 1, display: favorites ? 'flex' : 'none' }}>
-        <StoryGrid key={profile?.type ?? 'guest'} load={(page, signal) => getLibraryPage('favorites', page, signal)}
-          open={openDrama} empty="Your favorite stories will appear here." renderAction={renderRemove} />
-      </View>
-      {historyOpened && <View style={{ flex: 1, display: favorites ? 'none' : 'flex' }}>
-        <StoryGrid key={profile?.type ?? 'guest'} load={(page, signal) => getLibraryPage('history', page, signal)}
-          open={openDrama} empty="Start an episode to see it here." />
-      </View>}
+      {focused && <StoryGrid key={segment} load={(page, signal) => getLibraryPage(segment, page, signal)}
+        open={openDrama} renderAction={favorites ? renderRemove : undefined}
+        empty={favorites ? 'Your favorite stories will appear here.' : 'Start an episode to see it here.'} />}
       {opening && <VideoLoader />}
     </SafeAreaView>
   );

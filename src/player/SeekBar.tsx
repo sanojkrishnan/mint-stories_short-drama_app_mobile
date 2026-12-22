@@ -80,7 +80,7 @@ export function SeekBar({ position, duration, onSeek }: Props) {
     onStartShouldSetResponder={() => width > 0 && duration > 0}
     onResponderGrant={begin} onResponderMove={move}
     onResponderRelease={commit} onResponderTerminationRequest={() => false} onResponderTerminate={cancel}>
-    <View pointerEvents="none" style={{ height: active ? 9 : 3 }}>
+    <View pointerEvents="none" style={{ height: active ? 9 : 2.5 }}>
       <View style={styles.remaining} />
       <View style={[styles.fill, { width: `${fraction * 100}%` }]} />
       {active && <View style={[styles.thumb, { left: fraction * (width - 16) }]} />}
@@ -89,8 +89,8 @@ export function SeekBar({ position, duration, onSeek }: Props) {
 }
 
 const styles = StyleSheet.create({
-  target: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 40, justifyContent: 'flex-end' },
-  remaining: { ...StyleSheet.absoluteFill, opacity: 0.32, backgroundColor: colors.background },
-  fill: { height: '100%', borderTopRightRadius: 3, backgroundColor: colors.primary },
+  target: { position: 'absolute', bottom: 0, left: '8%', right: '8%', height: 40, justifyContent: 'flex-end' },
+  remaining: { ...StyleSheet.absoluteFill, borderRadius: 5, opacity: 0.32, backgroundColor: colors.background },
+  fill: { height: '100%', borderRadius: 5, backgroundColor: colors.primary },
   thumb: { position: 'absolute', bottom: 0, width: 16, height: 16, borderRadius: 8, backgroundColor: colors.background },
 });
