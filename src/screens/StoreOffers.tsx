@@ -1,3 +1,4 @@
+import { showErrorAlert } from '../loading/useErrorAlert';
 import { usePurchaseAccess } from './usePurchaseAccess';
 import { useVip } from '../services/VipMembership';
 import { VipPlans } from './VipPlans';
@@ -60,7 +61,8 @@ export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, c
       update(next);
       setMessage('Purchase confirmed.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Check your balance in Rewards.');
+      setMessage('');
+      showErrorAlert(error instanceof Error ? error.message : 'Check your balance in Rewards.');
     } finally { setBusy(false); }
   }
 

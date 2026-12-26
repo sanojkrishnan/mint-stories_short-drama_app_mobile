@@ -1,3 +1,5 @@
+import { ErrorStrip } from './src/loading/ErrorStrip';
+import { useErrorAlert } from './src/loading/useErrorAlert';
 import { useCallback, useEffect, useState } from 'react';
 import { ThemeProvider } from './src/theme/ThemeProvider';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -25,6 +27,7 @@ export default function App() {
   }, [intro]);
 
   const [phase, setPhase] = useState<'starting' | 'ready' | 'failed'>('starting');
+  useErrorAlert(phase === 'failed' && 'Could not start Mint Stories. Check your connection and try again.', restart);
 
   /** Unmount all user screens before establishing a new session. */
   function restart() {
@@ -60,6 +63,7 @@ export default function App() {
         {intro === 'done' && phase === 'ready' ? <VipMembership><MainTabs /></VipMembership>
           : <SplashScreen retry={phase === 'failed' ? restart : undefined} />}
         {intro === 'company' && <CompanyIntro onFinish={finishCompanyIntro} />}
+        <ErrorStrip />
       </ThemeProvider>
     </SafeAreaProvider>
   );

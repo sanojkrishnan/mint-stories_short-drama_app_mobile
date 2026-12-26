@@ -1,3 +1,5 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { Spinner } from '../loading/Spinner';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -20,6 +22,7 @@ export function SeriesSummary({ dramaId, total, seriesTitle, featuredCoverUrl, c
   const { text } = usePalette();
   const [story, setStory] = useState<Awaited<ReturnType<typeof getSeriesMetadata>>>();
   const [failed, setFailed] = useState(false);
+  useErrorAlert(failed && 'Could not load series details.');
   const [attempt, setAttempt] = useState(0);
   const [broken, setBroken] = useState<string>();
   const [expanded, setExpanded] = useState(false);
@@ -42,24 +45,27 @@ export function SeriesSummary({ dramaId, total, seriesTitle, featuredCoverUrl, c
   const uri = featured && featured !== broken ? featured : regular;
   const count = story?.totalEpisodes || total;
   return <>
-    <View style={styles.hero}>
-      {!!uri && <Image style={StyleSheet.absoluteFill} source={{ uri }} resizeMode="cover"
-        fadeDuration={100} onError={() => { if (uri === featured) setBroken(uri); }} />}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="seriesFade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="22%" stopColor={colors.playerBlack} stopOpacity={0} />
-              <Stop offset="100%" stopColor={colors.playerBlack} stopOpacity={0.88} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#seriesFade)" />
-        </Svg>
+    <View style={styles.frame}>
+      <View style={styles.hero}>
+        {!!uri && <Image style={StyleSheet.absoluteFill} source={{ uri }} resizeMode="cover"
+          fadeDuration={100} onError={() => { if (uri === featured) setBroken(uri); }} />}
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="seriesFade" x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="22%" stopColor={colors.playerBlack} stopOpacity={0} />
+                <Stop offset="100%" stopColor={colors.playerBlack} stopOpacity={0.88} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#seriesFade)" />
+          </Svg>
+        </View>
+        <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{story?.title ?? seriesTitle}</Text>
+        <Text style={styles.meta}>{count} {count === 1 ? 'episode' : 'episodes'}</Text>
       </View>
-      <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{story?.title ?? seriesTitle}</Text>
-      <Text style={styles.meta}>{count} {count === 1 ? 'episode' : 'episodes'}</Text>
     </View>
     <View style={styles.body}>
+      {!story && !failed && <Spinner color={colors.primary} />}
       {!!story?.tags?.length && <View style={styles.tags}>
         {story.tags.map(tag => <Text key={tag} style={[styles.tag, { color: text }]}>{tag}</Text>)}
       </View>}
@@ -86,13 +92,14 @@ export function SeriesSummary({ dramaId, total, seriesTitle, featuredCoverUrl, c
 }
 
 const styles = StyleSheet.create({
-  hero: { marginHorizontal: 8, marginBottom: 8, borderRadius: 18, overflow: 'hidden',
+  frame: { width: '100%', padding: 6 },
+  hero: { width: '100%', borderRadius: 20, overflow: 'hidden',
     aspectRatio: 16 / 9, backgroundColor: colors.ink,
     justifyContent: 'flex-end', padding: 18, gap: 5 },
   title: { color: colors.background, fontSize: 24, lineHeight: 28, letterSpacing: -0.5,
     fontWeight: '800', textShadowColor: colors.playerBlack, textShadowRadius: 5 },
   meta: { color: colors.background, fontSize: 13, fontWeight: '600' },
-  body: { marginHorizontal: 18, gap: 9, paddingTop: 6 },
+  body: { marginHorizontal: 18, gap: 9, paddingTop: 8 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { backgroundColor: colors.primary + '18', fontSize: 12, fontWeight: '600',
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 9 },

@@ -1,5 +1,6 @@
+import { PausedIcon, VideoBlurTarget } from './PlaybackIcon';
 import { PlaybackDetails } from './PlaybackDetails';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react';
 import { useEvent, useEventListener } from 'expo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { VideoLoader } from '../loading/VideoLoader';
@@ -129,6 +130,7 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
 
   // Avoid a flash of pause controls during decoder startup and page changes.
   const paused = !hidden && !suspended && !isPlaying && !wantsPlayback.current && status === 'readyToPlay';
+  const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const pauseOpacity = useRef(new Animated.Value(0)).current;
 
   // Ease the central play button and episode information in and out together.
@@ -143,21 +145,23 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
   return (
     <View style={styles.surface} onLayout={({ nativeEvent: { layout } }) =>
       layout.width > 0 && layout.height > 0 && setViewport({ width: layout.width, height: layout.height })}>
-      <VideoView ref={picture.view} allowsPictureInPicture={picture.allowed}
-        startsPictureInPictureAutomatically={autoPicture}
-        onPictureInPictureStart={picture.started} onPictureInPictureStop={picture.stopped}
-        surfaceType="textureView" useExoShutter={false} player={player}
-        style={picture.active ? { position: 'absolute', width: pictureWidth, aspectRatio: 9 / 16,
-          left: (viewport.width - pictureWidth) / 2, top: (viewport.height - pictureWidth * 16 / 9) / 2 }
-          : StyleSheet.absoluteFill}
-        onFirstFrameRender={onFirstFrame} contentFit="cover" nativeControls={false} />
+      <VideoBlurTarget ref={blurTarget} style={StyleSheet.absoluteFill} pointerEvents="none">
+        <VideoView ref={picture.view} allowsPictureInPicture={picture.allowed}
+          startsPictureInPictureAutomatically={autoPicture}
+          onPictureInPictureStart={picture.started} onPictureInPictureStop={picture.stopped}
+          surfaceType="textureView" useExoShutter={false} player={player}
+          style={picture.active ? { position: 'absolute', width: pictureWidth, aspectRatio: 9 / 16,
+            left: (viewport.width - pictureWidth) / 2, top: (viewport.height - pictureWidth * 16 / 9) / 2 }
+            : StyleSheet.absoluteFill}
+          onFirstFrameRender={onFirstFrame} contentFit="cover" nativeControls={false} />
+      </VideoBlurTarget>
       <Pressable style={styles.tap} onPress={togglePlayback} accessibilityRole="button"
         accessibilityLabel={hidden ? 'Show controls' : isPlaying ? 'Pause' : 'Play'}>
         {status !== 'readyToPlay'
           ? rendered && <VideoLoader />
-          : <Animated.View pointerEvents="none" style={[styles.play, { opacity: pauseOpacity,
-            transform: [{ scale: pauseOpacity.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1] }) }] }]}>
-            <View style={styles.disc} /><Text style={styles.triangle}>{'\u25b6'}</Text>
+          : <Animated.View pointerEvents="none" style={{ opacity: pauseOpacity,
+            transform: [{ scale: pauseOpacity.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1] }) }] }}>
+            <PausedIcon paused={paused} target={blurTarget} />
           </Animated.View>}
       </Pressable>
       {isPlaying && !suspended && !picture.active && (
@@ -188,7 +192,4 @@ const styles = StyleSheet.create({
   boost: { position: 'absolute', top: '16%', alignSelf: 'center', color: colors.background, fontSize: 20,
     fontWeight: '800', backgroundColor: colors.ink + 'BB', paddingHorizontal: 16, paddingVertical: 5, borderRadius: 18 },
   tap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  play: { width: 60, height: 60, justifyContent: 'center', alignItems: 'center' },
-  disc: { ...StyleSheet.absoluteFill, backgroundColor: colors.ink, opacity: 0.48, borderRadius: 30 },
-  triangle: { color: colors.background, fontSize: 26, marginLeft: 4 },
 });

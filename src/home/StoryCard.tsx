@@ -1,4 +1,4 @@
-import { createThemeStyles } from '../theme/ThemeProvider';
+import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
 import { memo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -25,6 +25,7 @@ export const StoryCard = memo(function StoryCard(props: Props) {
 /** Keep the illustrated title visible until the remote image actually loads. */
 function StoryArtwork({ story, index, open, bannerWidth, fillWidth, tileWidth, uri }: Props & { uri?: string }) {
   const styles = useStyles();
+  const { dark } = usePalette();
   const [hasCover, setHasCover] = useState(false);
   const accent = index % 2 === 0 ? colors.primary : colors.ink;
   const views = story.viewCount ?? 0;
@@ -58,9 +59,10 @@ function StoryArtwork({ story, index, open, bannerWidth, fillWidth, tileWidth, u
           <Svg width="100%" height="100%">
             <Defs>
               <LinearGradient id="coverShade" x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0%" stopColor={colors.ink} stopOpacity={0} />
-                <Stop offset="60%" stopColor={colors.ink} stopOpacity={0.8} />
-                <Stop offset="100%" stopColor={colors.ink} stopOpacity={0.98} />
+                <Stop offset="0%" stopColor={colors.playerBlack} stopOpacity={0} />
+                <Stop offset="35%" stopColor={colors.playerBlack} stopOpacity={dark ? 0.28 : 0.14} />
+                <Stop offset="65%" stopColor={colors.playerBlack} stopOpacity={dark ? 0.74 : 0.5} />
+                <Stop offset="100%" stopColor={colors.playerBlack} stopOpacity={dark ? 0.88 : 0.68} />
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#coverShade)" />

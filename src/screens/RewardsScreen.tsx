@@ -1,3 +1,5 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { SectionBoundary } from '../loading/SectionBoundary';
 import { MintCoinLoader } from '../loading/MintCoinLoader';
 import { useVip } from '../services/VipMembership';
 import { GooglePlayRating } from './GooglePlayRating';
@@ -20,15 +22,28 @@ type Tabs = { Profile: undefined; Rewards: { showTasks?: boolean } | undefined }
 export function RewardsScreen() {
   const { pass, profile, refresh } = useVip();
   const { surface } = usePalette();
-  if (pass === undefined) return <View style={{ flex: 1, backgroundColor: surface }} />;
+  const [retrying, setRetrying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useErrorAlert(!retrying && !profile && pass === null && 'Could not load your account.');
+
+  // Retry membership only, without submitting a task or starting checkout.
+  async function retryAccount() {
+    setRetrying(true);
+    try { await refresh(); } catch { setFailed(true); } finally { setRetrying(false); }
+  }
+
+  if (pass === undefined || retrying) return <View style={{ flex: 1, backgroundColor: surface }}><MintCoinLoader overlay /></View>;
   if (!pass && !profile) return <View style={{ flex: 1, justifyContent: 'center', padding: 20 }}>
-    <RewardButton title="Retry loading account" onPress={() => void refresh().catch(() => undefined)} />
+    <Text accessibilityRole="alert" style={{ color: colors.primary }}>
+      {failed ? 'Still unable to load your account. Check your connection.' : 'Could not load your account.'}
+    </Text>
+    <RewardButton title="Retry loading account" onPress={retryAccount} />
   </View>;
   if (!pass) return <EarnRewards key={profile?.type} />;
   return <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: surface }}>
     <ScreenHeader title="VIP Pass" />
     <ScrollView contentContainerStyle={{ padding: 20 }}>
-      <VipPlans products={[]} vipStartedAt={pass.vipStartedAt} vipUntil={pass.vipUntil} />
+      <SectionBoundary label="VIP pass"><VipPlans products={[]} vipStartedAt={pass.vipStartedAt} vipUntil={pass.vipUntil} /></SectionBoundary>
     </ScrollView>
   </SafeAreaView>;
 }
@@ -45,6 +60,7 @@ function EarnRewards() {
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('');
+  useErrorAlert(message);
 
   // Jump directly to earning tasks when opening Rewards from a locked episode.
   useEffect(() => {
@@ -61,6 +77,7 @@ function EarnRewards() {
 
   // Read confirmed task progress for the current viewer.
   async function run(task?: Task | 'checkin') {
+    let recorded = false;
     setBusy(true);
     setMessage('');
     try {
@@ -81,9 +98,11 @@ function EarnRewards() {
         }
         await apiClient.post('/rewards/claim', { taskId: task._id, queue: task.queue, opened: true });
       }
+      recorded = !!task;
       const latest = await getWallet();
       acceptWallet(latest);
     } catch (error) {
+      if (recorded) return setMessage('Reward recorded. Tap Refresh rewards to update your balance.');
       setMessage(axios.isAxiosError(error) ? error.response?.data?.message || 'Please retry.'
         : error instanceof Error ? error.message : 'Please retry.');
     } finally { setBusy(false); }
@@ -130,7 +149,7 @@ function EarnRewards() {
           mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])} disabled={busy || wallet.checkin.claimed}
           onPress={() => run('checkin')} />
       </View>}
-      <StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy} confirmed={setWallet} />
+      <SectionBoundary label="store offers"><StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy} confirmed={setWallet} /></SectionBoundary>
       <Text onLayout={event => setTasksTop(event.nativeEvent.layout.y)}
         style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>
       {wallet.waits?.map(wait => <Text key={wait.queue} style={{ color: text }}>
@@ -138,7 +157,7 @@ function EarnRewards() {
           wait.count >= wait.limit ? 'Daily limit reached' : 'Next link'} at {new Date(wait.available).toLocaleTimeString()}
       </Text>)}
       {!!wallet.waits?.length && <Text style={{ color: text }}>Tap Refresh rewards after the wait to see new tasks.</Text>}
-      {wallet.tasks.map(task => <TaskCard key={task._id} task={task} busy={busy} submit={() => run(task)} />)}
+      {wallet.tasks.map(task => <SectionBoundary key={task._id} label="this task"><TaskCard key={task._id} task={task} busy={busy} submit={() => run(task)} /></SectionBoundary>)}
       {!wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
     </>}
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}

@@ -1,10 +1,9 @@
 import { createContext, useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import * as SecureStore from 'expo-secure-store';
-import { baseURL } from '../services/apiClient';
+import { EpisodePoster } from '../player/EpisodePoster';
 import { dismissedResume } from '../services/accountStorage';
-import { resolveCoverUrl } from '../services/coverUrl';
 import { resolveLibraryStory, type HomeData, type Story } from '../services/home';
 import { latestCheckpoint, onHistorySaved, type HistoryCheckpoint } from '../services/progress';
 import { useVip } from '../services/VipMembership';
@@ -82,7 +81,7 @@ export function ResumeCard({ catalogue, open, busy, hidden, cancel, footerTop }:
 
   const drag = useResumeDrag(!hidden && !!story && !!entry?.lastEpisodeNumber, busy, footerTop);
   if (hidden || !story || !entry?.lastEpisodeNumber) return null;
-  const uri = resolveCoverUrl(story.coverUrl, baseURL) ?? resolveCoverUrl(story.featuredCoverUrl, baseURL);
+  const thumbnail = entry.lastEpisodeNumber > 1 ? entry.thumbnailUrl : undefined;
   const seconds = Math.floor(entry.positionSeconds || 0);
   const timestamp = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   return <>
@@ -94,7 +93,7 @@ export function ResumeCard({ catalogue, open, busy, hidden, cancel, footerTop }:
       accessibilityLabel={'Resume ' + story.title + ', episode ' + entry.lastEpisodeNumber + ' at ' + timestamp}
       accessibilityHint="Drag to move the thumbnail"
       style={({ pressed }) => [styles.artwork, pressed && { opacity: 0.85 }]}>
-      {uri && <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+      <EpisodePoster key={thumbnail ?? story._id} thumbnail={thumbnail} cover={story.coverUrl || story.featuredCoverUrl} />
       <View pointerEvents="none" style={styles.play}>
         {busy ? <ActivityIndicator size="small" color={colors.background} /> :
           <Svg width={18} height={18} viewBox="0 0 18 18">

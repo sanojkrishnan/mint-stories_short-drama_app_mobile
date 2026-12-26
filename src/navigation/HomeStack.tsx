@@ -1,3 +1,4 @@
+import { SectionBoundary } from '../loading/SectionBoundary';
 import { DramaScreen } from '../drama/DramaScreen';
 import { createNativeStackNavigator, type NativeStackHeaderProps, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { PlayerScreen } from '../player/PlayerScreen';
@@ -52,7 +53,9 @@ function renderHeader({ navigation, options }: NativeStackHeaderProps) {
 // Share detail and playback routes across catalogue tabs.
 function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
   return (
-    <Stack.Navigator initialRouteName={start} screenOptions={{ header: renderHeader, animation: 'fade' }}>
+    <Stack.Navigator screenLayout={({ children, route }) => (
+          <SectionBoundary key={route.key} screen label="this screen">{children}</SectionBoundary>
+        )} initialRouteName={start} screenOptions={{ header: renderHeader, animation: 'fade' }}>
       <Stack.Screen name="Catalogue" component={HomeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Browse" component={ForYouScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Saved" component={LibraryScreen} options={{ headerShown: false }} />

@@ -1,3 +1,5 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { ReloadPlayback } from './PlaybackIcon';
 import { useEffect, useState } from 'react';
 import { MintCoin, mintAmount } from '../theme/MintCoin';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -21,6 +23,7 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useErrorAlert(error);
   const [showOffers, setShowOffers] = useState(false);
 
   const [attempt, setAttempt] = useState(0);
@@ -95,11 +98,8 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
             <MintCoin size={22} /><Text style={styles.action}>Spend {mintAmount(wallet.price)}</Text>
           </Pressable>}
       </>}
-      {!wallet && !!error && <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)} style={styles.spend}>
-        <Text style={styles.action}>Try again</Text>
-      </Pressable>}
-      {!!error && <Text accessibilityRole="alert" style={styles.note}>{error}</Text>}
     </View>
+    {!wallet && !!error && <ReloadPlayback retry={() => setAttempt(value => value + 1)} />}
     {wallet && <UnlockOptions key={episodeId} busy={busy} open={showOffers} setOpen={setShowOffers}>
       <Text style={[styles.note, { color: text }]}>Balance: {mintAmount(wallet.coins)}  |  Unlock: {mintAmount(wallet.price)}</Text>
       <StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy}

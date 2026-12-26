@@ -1,3 +1,4 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { useState } from 'react';
 import { Alert, Keyboard, Pressable, Text, View } from 'react-native';
 import axios from 'axios';
@@ -12,6 +13,7 @@ export function DeleteAccount() {
   const [expanded, setExpanded] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  useErrorAlert(error);
   const [busy, setBusy] = useState(false);
 
   // Discard private input when closing the panel.

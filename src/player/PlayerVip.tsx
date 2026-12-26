@@ -1,3 +1,5 @@
+import { ErrorStrip } from '../loading/ErrorStrip';
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { useEffect, useState } from 'react';
 import { useVip } from '../services/VipMembership';
 import { MintCoinLoader } from '../loading/MintCoinLoader';
@@ -19,6 +21,7 @@ export function PlayerVip({ coinsOnly = false, close, activate, onProfile }: Pro
   const [offers, setOffers] = useState<Awaited<ReturnType<typeof getVipOffers>>>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  useErrorAlert(failed && (coinsOnly ? 'Could not load coin packs.' : 'Could not load VIP plans.'));
   const [attempt, setAttempt] = useState(0);
 
   // Ignore responses after dismissal or a navigation change.
@@ -78,5 +81,6 @@ export function PlayerVip({ coinsOnly = false, close, activate, onProfile }: Pro
       </ScrollView>
       {busy && <MintCoinLoader overlay />}
     </View>
+    <ErrorStrip modal />
   </Modal>;
 }

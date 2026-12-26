@@ -1,3 +1,5 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { ReloadPlayback } from './PlaybackIcon';
 import { useVip } from '../services/VipMembership';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { SeriesIntro } from './SeriesIntro';
@@ -76,6 +78,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
   const [progress, setProgress] = useState(() => new WatchProgress(initialPosition));
   const [source, setSource] = useState<Playback>();
   const [failure, setFailure] = useState('');
+  useErrorAlert(failure !== 'UNLOCK_REQUIRED' && failure !== 'PREVIOUS_EPISODE_REQUIRED' && failure);
   const [attempt, setAttempt] = useState(0);
   const playbackId = useRef<string | undefined>(undefined);
 
@@ -172,21 +175,16 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
     </View></EpisodeTransition>;
   }
   if (failure) {
-    return (
-      <EpisodeTransition ready><View style={[styles.center, styles.overlay]}>
-        {qualityMenu}
-        <Text accessibilityRole="alert" style={styles.label}>{failure}</Text>
-        <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
-          <Text style={styles.label}>Retry</Text>
-        </Pressable>
-      </View></EpisodeTransition>
-    );
+    return <EpisodeTransition ready>
+      {qualityMenu}
+      <ReloadPlayback retry={retry} />
+    </EpisodeTransition>;
   }
   const episodeNumber = episode.episodeNumber;
   return <>
     {source && <EpisodeTransition ready={rendered}><VideoSurface rendered={rendered} speed={speed} onFirstFrame={revealVideo} synopsis={synopsis}
       title={episode.title?.trim() || 'Episode ' + episode.episodeNumber}
-      source={source} session={{ progress, dramaId, episodeNumber, playbackId: source.playbackId }} onError={showPlaybackError}
+      source={source} session={{ progress, dramaId, episodeNumber, thumbnailUrl: episode.thumbnailUrl, playbackId: source.playbackId }} onError={showPlaybackError}
       next={final ? continuation.continueSeries : next} replay={replay} setBanner={setBanner} wantsPlayback={wantsPlayback} suspended={suspended || commenting || choosingQuality} /></EpisodeTransition>}
     {!rendered && <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Show controls" onPress={timer.reveal}>
       <VideoLoader />

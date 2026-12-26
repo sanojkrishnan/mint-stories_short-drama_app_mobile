@@ -1,3 +1,5 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { SectionBoundary } from '../loading/SectionBoundary';
 import { ResumeCatalogue } from './ResumeCard';
 import { useOpenSeries } from '../player/useOpenSeries';
 import { VideoLoader } from '../loading/VideoLoader';
@@ -26,6 +28,7 @@ export function HomeScreen({ navigation }: HomeProps) {
   const [data, setData] = useState<HomeData>();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  useErrorAlert(failed && 'Could not load Home. Check your connection and try again.');
   const request = useRef<AbortController | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef(new Map<string, number>());
@@ -84,7 +87,7 @@ export function HomeScreen({ navigation }: HomeProps) {
       <View key={channel.id}
         // Recalculate after layout changes.
         onLayout={({ nativeEvent }) => { offsets.current.set(channel.id, nativeEvent.layout.y); }}>
-        <StoryStrip key={revision} rowId={channel.id} stories={channel.dramas} title={channel.title} open={openDrama} />
+        <SectionBoundary label={channel.title} key={revision}><StoryStrip key={revision} rowId={channel.id} stories={channel.dramas} title={channel.title} open={openDrama} /></SectionBoundary>
       </View>
     );
   }
@@ -102,7 +105,7 @@ export function HomeScreen({ navigation }: HomeProps) {
           colors={[colors.primary]} tintColor={colors.primary} progressBackgroundColor={palette.surface} />}>
         {!data && loading && <HomeSkeleton />}
         {failed && <HomeNotice message="Couldn’t load stories. Check your connection." retry={reload} />}
-        {!!data?.banners.length && <StoryStrip key={'featured-' + revision} rowId="featured" stories={data.banners} open={openDrama} />}
+        {!!data?.banners.length && <SectionBoundary label="Featured" key={revision}><StoryStrip key={'featured-' + revision} rowId="featured" stories={data.banners} open={openDrama} /></SectionBoundary>}
         <Pressable accessibilityRole="button" accessibilityLabel="Search series" style={styles.search}
           onPress={() => navigation.navigate('Search')}>
           <Svg width={21} height={21} viewBox="0 0 24 24">

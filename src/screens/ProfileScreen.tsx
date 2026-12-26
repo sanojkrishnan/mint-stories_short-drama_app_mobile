@@ -1,3 +1,5 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { SectionBoundary } from '../loading/SectionBoundary';
 import { useVip } from '../services/VipMembership';
 import { VipCrown } from './VipPlans';
 import { FieldNotice } from './ProfileFields';
@@ -23,7 +25,7 @@ import { colors } from '../theme/colors';
 // Verify guest contact details and display the signed-in profile.
 export function ProfileScreen() {
   const focused = useIsFocused();
-  const { pass, profile, refresh } = useVip();
+  const { pass, profile, refresh, reloadAccount } = useVip();
   const { text, surface } = usePalette();
   const [refreshing, setRefreshing] = useState(false);
   const [passwordMode, setPasswordMode] = useState(true);
@@ -35,6 +37,7 @@ export function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [googleError, setGoogleError] = useState('');
   const [message, setMessage] = useState('');
+  useErrorAlert(googleError || message || (!profile && pass === null && 'Could not load your profile.'));
   const field = { color: text, borderColor: text + '26', backgroundColor: text + '06', fontSize: 16, minHeight: 52, borderWidth: 1, padding: 14, borderRadius: 12 };
 
   // Serialize actions and present delivery or verification errors inline.
@@ -93,7 +96,7 @@ export function ProfileScreen() {
     setName('');
     setChallenge(undefined);
     setContact('');
-    await refresh();
+    await reloadAccount();
     setPasswordMode(true);
   }
 
@@ -117,6 +120,7 @@ export function ProfileScreen() {
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
     <ScreenHeader title="Profile" balance={profile?.coins ?? null} />
     <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pullProfile} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, paddingTop: 16, gap: 16 }}>
+      {!!profile && !!message && (profile.type === 'registered' || !!challenge) && <FieldNotice message={message} />}
       {profile && <View style={{ backgroundColor: colors.primary + '14', padding: 24,
         borderRadius: 24, gap: 8, alignItems: 'center' }}>
         <View>
@@ -129,7 +133,7 @@ export function ProfileScreen() {
         <Text style={{ color: text, fontSize: 22, fontWeight: '800' }}>{profile.type === 'guest' ? 'Guest' : profile.displayName || 'Member'}</Text>
         <Text style={{ color: text }}>{profile.type === 'guest' ? 'Guest ID ' + profile.id : profile.email || profile.phone}</Text>
       </View>}
-      {pass === null && profile && !challenge && <ProfileShortcuts />}
+      {pass === null && profile && !challenge && <SectionBoundary label="account shortcuts"><ProfileShortcuts /></SectionBoundary>}
       {profile?.type === 'registered' && <PasswordPanel account={profile} onSuccess={refresh} />}
       {profile?.type === 'guest' && <>
         {challenge ? <PasswordPanel challenge={challenge} onSuccess={finishSignIn}
@@ -168,10 +172,10 @@ export function ProfileScreen() {
         </>}
       </>}
       {!profile && <Pressable disabled={busy || pass === undefined} onPress={() => run(refresh)}>
-        <Text style={label}>{busy || pass === undefined ? 'Loading profile...' : message + ' Tap to retry.'}</Text>
+        <Text style={label}>{busy || pass === undefined ? 'Loading profile...' : (message || 'Could not load profile.') + ' Tap to retry.'}</Text>
       </Pressable>}
-      <ProfileSupport />
-      {focused && profile?.type === 'registered' && <DeleteAccount />}
+      <SectionBoundary label="support"><ProfileSupport /></SectionBoundary>
+      {focused && profile?.type === 'registered' && <SectionBoundary label="account deletion"><DeleteAccount /></SectionBoundary>}
     </ScrollView>
     </SafeAreaView>
   </KeyboardAvoidingView>;

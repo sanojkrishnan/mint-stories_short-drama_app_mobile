@@ -1,3 +1,4 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,6 +21,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
   const styles = useStyles();
   const [stories, setStories] = useState<Story[]>([]);
   const [phase, setPhase] = useState<'loading' | 'refresh' | 'more' | 'failed' | 'idle'>('loading');
+  useErrorAlert(phase === 'failed' && 'Could not load series. Please try again.');
   const request = useRef<AbortController | null>(null);
   const nextPage = useRef(1);
   const dragged = useRef(false);

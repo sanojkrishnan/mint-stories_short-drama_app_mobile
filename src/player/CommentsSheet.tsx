@@ -1,3 +1,5 @@
+import { ErrorStrip } from '../loading/ErrorStrip';
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { Spinner } from '../loading/Spinner';
 import { createThemeStyles, usePalette } from '../theme/ThemeProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,6 +25,7 @@ export function CommentsSheet({ episodeId, close, added }: Props) {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [postFailed, setPostFailed] = useState(false);
+  useErrorAlert(postFailed ? 'Could not post your comment. Please try again.' : failed && 'Could not load comments.');
 
   // Append older pages without changing the position of newer posts.
   const loadComments = useCallback(async (before?: string) => {
@@ -114,10 +117,9 @@ export function CommentsSheet({ episodeId, close, added }: Props) {
             ListEmptyComponent={!loading && !failed ? <Text style={styles.text}>Be the first to comment.</Text> : undefined}
             ListFooterComponent={loading ? <Spinner color={colors.primary} /> : failed || cursor ? (
               <Pressable onPress={loadMore} accessibilityRole="button">
-                <Text style={styles.action}>{failed ? 'Could not load comments. Retry' : 'Older comments'}</Text>
+                <Text style={styles.action}>{failed ? 'Retry loading comments' : 'Older comments'}</Text>
               </Pressable>
             ) : undefined} />
-          {postFailed && <Text accessibilityRole="alert" style={styles.text}>Could not post. Please try again.</Text>}
           <View style={styles.bar}>
             <TextInput style={styles.input} placeholder="Add a comment" placeholderTextColor={palette.text}
               accessibilityLabel="Add a comment" value={draft} onChangeText={setDraft}
@@ -128,6 +130,7 @@ export function CommentsSheet({ episodeId, close, added }: Props) {
           </View>
         </View>
       </KeyboardAvoidingView>
+      <ErrorStrip modal />
     </Modal>
   );
 }

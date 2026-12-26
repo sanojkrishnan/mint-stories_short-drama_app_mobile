@@ -1,3 +1,4 @@
+import { ErrorStrip } from '../loading/ErrorStrip';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -45,6 +46,7 @@ export function CountrySelector({ country, select }: { country: Country; select:
             <Text style={{ color: colors.primary, fontWeight: '700' }}>{item.dial}</Text>
           </Pressable>} />
       </SafeAreaView>
+      <ErrorStrip modal />
     </Modal>
   </>;
 }

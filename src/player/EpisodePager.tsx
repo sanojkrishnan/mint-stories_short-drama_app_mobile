@@ -1,3 +1,5 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { ReloadPlayback } from './PlaybackIcon';
 import { usePagerLayout } from './usePagerLayout';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SeriesTarget } from './useNextSeries';
@@ -33,6 +35,8 @@ type Props = {
 export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCoverUrl, title, commenting, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
   const { timer, scrubbing, drawerActive } = usePlayerControls();
   const target = useRef<number | null>(null);
+  const [accessState, setAccessState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  useErrorAlert(accessState === 'failed' && 'Could not check episode access. Please try again.');
   const [following, setFollowing] = useState<SeriesTarget>();
   const [current, setCurrent] = useState(initialNumber);
   const [sliding, setSliding] = useState(false);
@@ -62,16 +66,24 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    setAccessState(advance || accessState === 'failed' ? 'loading' : 'idle');
     try {
       const { eligible: next, requiresUnlock: pendingPayments } = await getEpisodeAccess(dramaId, controller.signal);
       if (controller.signal.aborted) return;
-      if (advance && (!next.includes(current) || !next.includes(current + 1))) timer.stop();
+      setAccessState('idle');
+      if (advance && (!next.includes(current) || !next.includes(current + 1))) {
+        timer.stop();
+        setAccessState('failed');
+      }
       if (!next.includes(current)) return;
       setUnpaid(pendingPayments);
       setNumbers(next.filter(number => number <= count));
       if (advance && next.includes(current + 1)) setPending(current + 1);
     } catch {
-      if (!controller.signal.aborted) timer.stop();
+      if (!controller.signal.aborted) {
+        timer.stop();
+        setAccessState('failed');
+      }
     } finally {
       if (request.current === controller) request.current = null;
     }
@@ -115,6 +127,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
       setAutomaticTarget(selected === dragOrigin.current + 1 ? selected : undefined);
       dragOrigin.current = null;
     }
+    setAccessState('idle');
     setCurrent(selected);
   }
 
@@ -151,6 +164,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
     const index = numbers.indexOf(number);
     if (index < 0) return;
     request.current?.abort();
+    setAccessState('idle');
     setPicking(false);
     if (number === current) return;
     cancelAlignment();
@@ -183,9 +197,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
     const nearby = Math.abs(current - item) <= 1;
     let content: ReactNode = null;
     if (!episode && current === item && loading) {
-      content = failed ? <Pressable onPress={retry} accessibilityRole="button">
-        <Text style={styles.label}>Could not load episode. Retry</Text>
-      </Pressable> : <VideoLoader />;
+      content = failed ? <ReloadPlayback retry={retry} /> : <VideoLoader />;
     } else if (!episode && current === item) {
       content = <Pressable onPress={openEpisodes} accessibilityRole="button">
         <Text style={styles.label}>
@@ -215,6 +227,8 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
           onScrollEndDrag={settle.release} onMomentumScrollEnd={settle.finish} showsVerticalScrollIndicator={false} bounces={false} />
       )}
       <ControlLayer><PlayerHeader openDetails={openEpisodes} title={title} current={current} back={back} /></ControlLayer>
+      {accessState === 'loading' && <VideoLoader />}
+      {accessState === 'failed' && <ReloadPlayback retry={() => void refreshAccess()} />}
       {picking && <EpisodePicker seriesTitle={title} featuredCoverUrl={featuredCoverUrl} coverUrl={coverUrl} eligible={numbers} requiresUnlock={unpaid} dramaId={dramaId} episodes={episodes} total={count} current={current}
         setVisible={setPicking} selectEpisode={selectEpisode} />}
     </View>

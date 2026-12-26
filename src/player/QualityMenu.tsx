@@ -1,7 +1,10 @@
+import { ErrorStrip } from '../loading/ErrorStrip';
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { GoldPill } from '../theme/GoldPill';
 import { MintCoin } from '../theme/MintCoin';
 import Svg, { Path } from 'react-native-svg';
 import { Spinner } from '../loading/Spinner';
-﻿import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setSeriesQuality, type Playback } from '../services/playback';
@@ -31,11 +34,10 @@ export function PlaybackBar({ speed, control, buyCoins, guest }: { guest: boolea
       </Pressable>
       {buyCoins && <Pressable accessibilityRole="button" accessibilityLabel="Buy Mint Coins" disabled={!control && !guest} onPress={buyCoins}
         style={{ marginLeft: 'auto', minHeight: playbackBarHeight, justifyContent: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8,
-          paddingVertical: 6, borderRadius: 16, backgroundColor: colors.coinGold }}>
+        <GoldPill>
           <MintCoin size={19} />
           <Text style={{ color: colors.ink, fontWeight: '800', fontSize: 13 }}>Buy Coins</Text>
-        </View>
+        </GoldPill>
       </Pressable>}
     </View>
   );
@@ -60,6 +62,7 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  useErrorAlert(failed && 'Could not save video quality. Select an option to retry.');
   const fallback = source.preferred !== source.quality;
   const vip = !!source.vipUntil && Date.parse(source.vipUntil) > Date.now();
 
@@ -158,9 +161,6 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
           {fallback && <Text style={{ color: palette.text }}>
             {source.preferred} is unavailable here. Auto is active for this episode.
           </Text>}
-          {failed && <Text accessibilityRole="alert" style={{ color: palette.text }}>
-            Could not save quality. Select an option to retry.
-          </Text>}
           {['auto', ...source.qualities.filter(name => name !== '1080p'), '1080p'].map(renderOption)}
           {!source.qualities.includes('1080p') && <Text style={{ color: palette.text }}>
             This episode has no 1080p version.
@@ -168,6 +168,7 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
           </>}
           </ScrollView>
         </View>
+        <ErrorStrip modal />
       </Modal>
     </>
   );

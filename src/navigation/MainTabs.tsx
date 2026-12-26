@@ -1,3 +1,4 @@
+import { SectionBoundary } from '../loading/SectionBoundary';
 import { ResumeCard, ResumeCatalogue } from '../home/ResumeCard';
 import type { HomeData } from '../services/home';
 import { useSeriesOpener } from '../player/useOpenSeries';
@@ -86,7 +87,9 @@ export function MainTabs() {
   return (
     <ResumeCatalogue.Provider value={setCatalogue}>
       <NavigationContainer ref={navigation} theme={theme} onReady={syncPlayer} onStateChange={syncPlayer}>
-        <Tabs.Navigator
+        <Tabs.Navigator screenLayout={({ children, route }) => (
+          <SectionBoundary key={route.key} screen label="this screen">{children}</SectionBoundary>
+        )}
           tabBar={props => (
             <View onLayout={({ nativeEvent: { layout } }) => {
               // Keep the last visible height while playback hides the footer.

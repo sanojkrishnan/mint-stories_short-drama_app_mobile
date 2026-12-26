@@ -10,6 +10,7 @@ type Pass = { vipStartedAt?: string | null; vipUntil: string };
 type Status = {
   pass: Pass | null | undefined;
   profile?: Profile;
+  reloadAccount: () => Promise<void>;
   refresh: () => Promise<void>;
   adjustCoins: (amount: number) => void;
   update: (account: Membership & { coins?: number }) => void;
@@ -57,6 +58,17 @@ export function VipMembership({ children }: { children: ReactNode }) {
     update(result.data.data);
   }, [update]);
 
+  // Discard guest data once sign-in succeeds, even if the member read fails.
+  const reloadAccount = useCallback(async () => {
+    setProfile(undefined);
+    setPass(undefined);
+    const request = refresh();
+    const version = revision.current;
+    try { await request; } catch {
+      if (version === revision.current) setPass(null);
+    }
+  }, [refresh]);
+
   // A new session owns its own account snapshot.
   useEffect(() => {
     const controller = new AbortController();
@@ -81,5 +93,5 @@ export function VipMembership({ children }: { children: ReactNode }) {
     return () => clearTimeout(timeout);
   }, [pass]);
 
-  return <Context.Provider value={{ pass, profile, refresh, adjustCoins, update }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ pass, profile, refresh, reloadAccount, adjustCoins, update }}>{children}</Context.Provider>;
 }

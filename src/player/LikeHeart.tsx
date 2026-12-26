@@ -1,32 +1,23 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
 import { colors } from '../theme/colors';
 
 // Animate a confirmed change without moving the count or replaying an existing like.
-export function LikeHeart({ selected, children }: { selected: boolean; children: ReactNode }) {
+export function LikeHeart({ selected, reduced, children }: { selected?: boolean; reduced: boolean; children: ReactNode }) {
   const previous = useRef(selected);
   const phase = useRef(new Animated.Value(1)).current;
-  const reduced = useRef(false);
-
-  // Respect changes to the device motion preference during playback.
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => { reduced.current = value; });
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { reduced.current = value; });
-    return () => listener.remove();
-  }, []);
-
   // Run the pop and expanding ring together on the native animation driver.
   useEffect(() => {
-    if (previous.current === selected) return;
+    const before = previous.current;
     previous.current = selected;
-    if (reduced.current) return;
+    if (reduced || before === undefined || selected === undefined || before === selected) return;
     phase.setValue(0);
     const animation = Animated.timing(phase, {
       toValue: 1, duration: selected ? 450 : 200, easing: Easing.out(Easing.quad), useNativeDriver: true,
     });
     animation.start();
     return () => { animation.stop(); phase.setValue(1); };
-  }, [selected, phase]);
+  }, [selected, phase, reduced]);
 
   const scale = phase.interpolate({ inputRange: [0, 0.25, 0.55, 0.85, 1],
     outputRange: selected ? [1, 0.8, 1.38, 0.94, 1] : [1, 0.86, 0.8, 0.95, 1] });

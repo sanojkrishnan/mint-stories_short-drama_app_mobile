@@ -1,3 +1,4 @@
+import { GoldPill } from '../theme/GoldPill';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -19,12 +20,12 @@ export function VipCrown({ size = 26 }: { size?: number }) {
 // Keep the crown legible against both bright video frames and dark artwork.
 export function VipBadge({ active = false }: { active?: boolean }) {
   const styles = useStyles();
-  return <View style={styles.badge}>
+  return <GoldPill>
     <Svg width={18} height={18} viewBox="0 0 24 24">
       <Path fill={colors.coinEdge} d="M2 6l5.5 4L12 3l4.5 7L22 6l-2 11H4zM4 19h16v2H4z" />
     </Svg>
     <Text style={styles.title}>{active ? 'VIP active' : 'VIP'}</Text>
-  </View>;
+  </GoldPill>;
 }
 
 type Props = { products: Product[]; vipStartedAt?: string | null; vipUntil?: string | null; busy?: boolean;
@@ -114,9 +115,6 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   card: { backgroundColor: palette.surface, borderWidth: 1, borderColor: colors.coinGold,
     borderRadius: 20, padding: 16, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'center',
-    backgroundColor: colors.coinGold, borderColor: colors.coinHighlight, borderWidth: 1,
-    borderRadius: 16, paddingVertical: 5, paddingHorizontal: 10 },
   title: { color: colors.ink, fontSize: 15, fontWeight: '900' },
   description: { color: palette.goldDetail, lineHeight: 20 },
   heading: { color: palette.goldText, fontSize: 16, fontWeight: '800' },

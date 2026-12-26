@@ -23,3 +23,10 @@ test('blank, seeded, malformed and unsupported covers use the fallback', () => {
     assert.equal(resolveCoverUrl(value, apiBase), undefined);
   }
 });
+
+// Keep credential-bearing URLs and insecure production covers out of image requests.
+test('secure artwork policy preserves local development', () => {
+  assert.equal(resolveCoverUrl('https://user:pass@example.org/img.png', apiBase), undefined);
+  assert.equal(resolveCoverUrl('http://example.org/img.png', 'https://api.example.org'), undefined);
+  assert.equal(resolveCoverUrl('/cover.jpg', apiBase), 'http://192.168.1.2:3000/cover.jpg');
+});

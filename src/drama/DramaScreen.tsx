@@ -1,3 +1,4 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { usePagedList } from '../catalogue/usePagedList';
@@ -15,6 +16,7 @@ export function DramaScreen({ route, navigation }: DramaProps) {
   const { dramaId } = route.params;
   const [detail, setDetail] = useState<DramaDetail>();
   const [error, setError] = useState<'missing' | 'failed'>();
+  useErrorAlert(error === 'missing' ? 'This series is no longer available.' : error === 'failed' && 'Could not load this series.');
   const [attempt, setAttempt] = useState(0);
 
   // Reload the complete detail model when the selection or retry count changes.

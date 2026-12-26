@@ -1,3 +1,4 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { useIsFocused } from '@react-navigation/native';
 import { useOpenSeries } from '../player/useOpenSeries';
 import { VideoLoader } from '../loading/VideoLoader';
@@ -23,6 +24,7 @@ export function LibraryScreen({ navigation }: LibraryProps) {
   const [segment, setSegment] = useState<Segment>('favorites');
   const [removing, setRemoving] = useState('');
   const [error, setError] = useState('');
+  useErrorAlert(error);
   const pending = useRef(false);
 
   const { opening, openDrama } = useOpenSeries(navigation);

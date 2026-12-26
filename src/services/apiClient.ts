@@ -17,13 +17,14 @@ function developmentAddress(configured?: string) {
 
 const configuredAddress = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
 export const baseURL = __DEV__ ? developmentAddress(configuredAddress) : configuredAddress;
-const options = { baseURL, timeout: 15000 };
+const options = { baseURL, timeout: 15000, withCredentials: false, allowAbsoluteUrls: false };
 const authentication = axios.create(options);
 export const apiClient = axios.create(options);
 
 export type ApiResponse<T> = { success: true; data: T };
 type TokenResponse = Omit<Tokens, 'expiresAt'> & { expiresIn: number };
-type RetryRequest = InternalAxiosRequestConfig & { retried?: boolean };
+type RetryRequest = InternalAxiosRequestConfig & { retried?: boolean; generation?: number };
+let generation = 0;
 let pendingRefresh: Promise<Tokens> | undefined;
 let sessionExpired: (() => void) | undefined;
 
@@ -39,15 +40,18 @@ export function onSessionExpired(listener: () => void) {
 /** Exchange credentials outside the interceptor to prevent recursive retries. */
 export async function requestSession(refreshToken?: string) {
   if (!baseURL) throw new Error('Set EXPO_PUBLIC_API_BASE_URL in mobile/.env.');
+  const expected = generation;
   const path = refreshToken ? '/auth/refresh' : '/auth/guest';
   const response = await authentication.post<ApiResponse<TokenResponse>>(
     path, refreshToken ? { refreshToken } : { installationId: await installationId() },
   );
-  return storeSession(response.data.data);
+  if (expected !== generation) throw new Error('Session changed.');
+  return storeSession(response.data.data, !!refreshToken);
 }
 
 // Store only the issued token pair, never credentials or verification codes.
-export function storeSession(session: TokenResponse) {
+export function storeSession(session: TokenResponse, rotation = false) {
+  if (!rotation) generation++;
   return saveTokens({
     accessToken: session.accessToken,
     refreshToken: session.refreshToken,
@@ -62,6 +66,7 @@ export async function signOut() {
   try {
     if (current) await authentication.post('/auth/logout', { refreshToken: current.refreshToken });
   } finally {
+    generation++;
     await clearTokens();
     sessionExpired?.();
   }
@@ -72,6 +77,7 @@ export async function deleteAccount(currentPassword: string) {
   await pendingRefresh?.catch(() => undefined);
   await apiClient.delete('/me', { data: { currentPassword, confirm: true, installationId: await installationId() } });
   await pendingRefresh?.catch(() => undefined);
+  generation++;
   await clearAccountStorage();
   sessionExpired?.();
 }
@@ -80,22 +86,24 @@ export async function deleteAccount(currentPassword: string) {
 export async function passwordSession(action: 'login' | 'reset' | 'change' | 'verify', body: object) {
   if (!__DEV__ && !baseURL?.startsWith('https://')) throw new Error('Password sign-in requires a secure connection.');
   await pendingRefresh?.catch(() => undefined);
-  const client = action === 'change' || action === 'verify' ? apiClient : authentication;
-  const result = await client.post<ApiResponse<TokenResponse>>(action === 'verify' ? '/auth/otp/verify' : '/auth/password/' + action, body);
+  const result = await apiClient.post<ApiResponse<TokenResponse>>(action === 'verify' ? '/auth/otp/verify' : '/auth/password/' + action, body);
   await storeSession(result.data.data);
 }
 
 /** Reuse a newer pair when an earlier request reports a late 401. */
 async function rotateTokens(rejectedToken: string) {
+  const expected = generation;
   const current = await readTokens();
-  if (!current) throw new Error('Session unavailable.');
+  if (expected !== generation || !current) throw new Error('Session unavailable.');
   if (current.accessToken !== rejectedToken) return current;
   try {
     return await requestSession(current.refreshToken);
   } catch (error) {
     if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error;
     const latest = await readTokens();
+    if (generation !== expected) throw error;
     if (latest && latest.accessToken !== rejectedToken) return latest;
+    generation++;
     await clearTokens();
     sessionExpired?.();
     throw error;
@@ -127,11 +135,28 @@ function checkDestination(config: InternalAxiosRequestConfig) {
   return config;
 }
 
-/** Attach the latest secure credentials to catalogue requests. */
+// Public catalogue and sign-in endpoints require neither stored tokens nor a refresh.
+function publicRequest(config: InternalAxiosRequestConfig) {
+  const path = config.url?.split('?')[0] ?? '';
+  if (config.method === 'get') return /^\/(?:home(?:\/trending)?|categories|search|dramas(?:\/[a-f0-9]{24}(?:\/episodes)?)?)$/i.test(path);
+  return config.method === 'post' && ['/auth/otp/request', '/auth/otp/confirm', '/auth/password/request', '/auth/google'].includes(path);
+}
+
+// Bind protected requests and their retries to one viewer.
 async function authorize(config: InternalAxiosRequestConfig) {
   checkDestination(config);
-  const tokens = await readTokens();
-  if (tokens) config.headers.set('Authorization', 'Bearer ' + tokens.accessToken);
+  config.headers.delete('Authorization');
+  if (publicRequest(config)) return config;
+  const request = config as RetryRequest;
+  request.generation ??= generation;
+  if (request.generation !== generation || config.signal?.aborted) throw new axios.CanceledError();
+  let tokens = await readTokens();
+  if (!tokens || request.generation !== generation || config.signal?.aborted) throw new axios.CanceledError();
+  if (!request.retried && tokens.expiresAt <= Date.now() + 5000) {
+    tokens = await refreshSession(tokens.accessToken);
+  }
+  if (request.generation !== generation || config.signal?.aborted) throw new axios.CanceledError();
+  config.headers.set('Authorization', 'Bearer ' + tokens.accessToken);
   return config;
 }
 
@@ -141,6 +166,7 @@ async function retryUnauthorized(error: unknown) {
   const config = error.config as RetryRequest | undefined;
   const header = config?.headers.get('Authorization');
   if (!config || config.retried || typeof header !== 'string') throw error;
+  if (error.response.data?.code !== 'UNAUTHORIZED' || config.signal?.aborted || config.generation !== generation) throw error;
   config.retried = true;
   await refreshSession(header.slice('Bearer '.length));
   return apiClient.request(config);
@@ -148,4 +174,9 @@ async function retryUnauthorized(error: unknown) {
 
 authentication.interceptors.request.use(checkDestination);
 apiClient.interceptors.request.use(authorize);
-apiClient.interceptors.response.use(undefined, retryUnauthorized);
+// Prevent a completed read from repopulating state after a viewer switch.
+apiClient.interceptors.response.use(response => {
+  const owner = (response.config as RetryRequest).generation;
+  if (owner !== undefined && owner !== generation) throw new axios.CanceledError();
+  return response;
+}, retryUnauthorized);

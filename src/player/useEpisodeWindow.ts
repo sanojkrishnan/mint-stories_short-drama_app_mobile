@@ -1,3 +1,4 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
 ﻿import { useEffect, useState } from 'react';
 import { getEpisodeWindow, type Episode } from '../services/drama';
 
@@ -13,6 +14,7 @@ export function useEpisodeWindow(dramaId: string, number: number, initial: Episo
   const first = firstInWindow(number);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState<number>();
+  useErrorAlert(failed === first && 'Could not load episodes. Please try again.');
   // Seed known blocks from the contiguous prefix of ready catalogue results.
   const [blocks, setBlocks] = useState(() => {
     const cache = new Map<number, Episode[]>();

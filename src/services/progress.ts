@@ -6,6 +6,7 @@ export type HistoryCheckpoint = {
   userId: string;
   dramaId: string;
   lastEpisodeNumber: number;
+  thumbnailUrl?: string;
   positionSeconds: number;
   updatedAt: string;
 };
@@ -23,7 +24,7 @@ export function onHistorySaved(listener: (checkpoint: HistoryCheckpoint) => void
 export async function latestCheckpoint(signal: AbortSignal) {
   await waitForHistory();
   const response = await apiClient.get<ApiResponse<{ items: HistoryCheckpoint[] }>>('/me/history', {
-    params: { limit: 1 }, signal,
+    params: { limit: 1, includeThumbnail: true }, signal,
   });
   return response.data.data.items[0];
 }
@@ -34,14 +35,14 @@ export function waitForHistory() {
 }
 
 // Preserve the ordering of automatic checkpoints and final exit writes.
-export function saveHistory(dramaId: string, lastEpisodeNumber: number, positionSeconds: number) {
+export function saveHistory(dramaId: string, lastEpisodeNumber: number, positionSeconds: number, thumbnailUrl?: string) {
   // Submit one checkpoint without blocking playback on a network failure.
   async function writeCheckpoint() {
     try {
       const response = await apiClient.put<ApiResponse<HistoryCheckpoint>>('/history', {
         dramaId, lastEpisodeNumber, positionSeconds,
       });
-      for (const listener of listeners) listener(response.data.data);
+      for (const listener of listeners) listener({ ...response.data.data, thumbnailUrl });
     } catch {
       console.warn('Could not save playback progress.');
     }

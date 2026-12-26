@@ -1,3 +1,5 @@
+import { ErrorStrip } from '../loading/ErrorStrip';
+import { SectionBoundary } from '../loading/SectionBoundary';
 import { SeriesSummary } from './SeriesSummary';
 import { EpisodeGridPager } from './EpisodeGridPager';
 import { createThemeStyles } from '../theme/ThemeProvider';
@@ -83,13 +85,13 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
         translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [56, 0] }),
       }] }]}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 18 + insets.bottom }}>
-          <SeriesSummary key={dramaId} dramaId={dramaId} total={total} seriesTitle={seriesTitle}
-            featuredCoverUrl={featuredCoverUrl} coverUrl={coverUrl} />
+          <SectionBoundary label="series details"><SeriesSummary key={dramaId} dramaId={dramaId} total={total} seriesTitle={seriesTitle}
+            featuredCoverUrl={featuredCoverUrl} coverUrl={coverUrl} /></SectionBoundary>
           <View style={styles.heading}>
             <Text accessibilityRole="header" style={styles.title}>Episodes</Text>
             <Text style={styles.current}>Current EP. {current}</Text>
           </View>
-          <EpisodeGridPager dramaId={dramaId} episodes={episodes} current={current} total={total} renderTile={renderTile} />
+          <SectionBoundary label="episodes"><EpisodeGridPager dramaId={dramaId} episodes={episodes} current={current} total={total} renderTile={renderTile} /></SectionBoundary>
         </ScrollView>
         <Pressable accessibilityRole="button" accessibilityLabel="Close drama details" onPress={close}
           style={styles.close} hitSlop={6}>
@@ -98,6 +100,7 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
           </Svg>
         </Pressable>
       </Animated.View>
+      <ErrorStrip modal />
     </Modal>
   );
 }
@@ -108,9 +111,9 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   pendingTile: { borderColor: palette.unavailable, backgroundColor: palette.unavailable + '10' },
   pendingNumber: { color: palette.unavailable },
   backdrop: { flex: 1, backgroundColor: 'transparent' },
-  sheet: { height: '82%', paddingTop: 8, backgroundColor: palette.surface, overflow: 'hidden',
+  sheet: { height: '82%', backgroundColor: palette.surface, overflow: 'hidden',
     borderTopLeftRadius: 26, borderTopRightRadius: 26 },
-  close: { position: 'absolute', top: 20, right: 20, backgroundColor: colors.playerBlack + '88',
+  close: { position: 'absolute', top: 18, right: 18, backgroundColor: colors.playerBlack + '88',
     width: 38, height: 38, borderRadius: 19, justifyContent: 'center', alignItems: 'center' },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginHorizontal: 18, marginTop: 8, marginBottom: 12 },

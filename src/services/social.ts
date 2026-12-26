@@ -31,15 +31,11 @@ export async function startEpisodeSocial(id: string) {
   }
 }
 
-// Read counts without changing the viewer's bookmark.
-export async function getSocialState(id: string) {
-  const response = await apiClient.get<ApiResponse<SocialState>>('/episodes/' + id + '/social');
-  return response.data.data;
-}
-
-// Count a successful native handoff without delaying the player on network errors.
+// Read the confirmed total from the share acknowledgement.
 export async function recordEpisodeShare(id: string) {
-  await apiClient.post('/episodes/' + id + '/share').catch(() => undefined);
+  const response = await apiClient.post('/episodes/' + id + '/share');
+  const total = Number(response?.headers['x-series-shares']);
+  return Number.isSafeInteger(total) && total >= 0 ? total : undefined;
 }
 
 // Ask for an explicit state so retries cannot reverse the selection.

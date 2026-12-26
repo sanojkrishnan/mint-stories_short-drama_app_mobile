@@ -1,3 +1,5 @@
+import { ErrorStrip } from '../loading/ErrorStrip';
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { NotificationPanel } from './NotificationPanel';
 import { GooglePlayRating } from './GooglePlayRating';
 import { useVip } from '../services/VipMembership';
@@ -24,6 +26,7 @@ export function ProfileSupport() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  useErrorAlert(error);
   const [busy, setBusy] = useState(false);
   const contact = kind === 'contact';
   const field = { borderWidth: 1, borderColor: text + '44', color: text, padding: 14, borderRadius: 12, fontSize: 16 };
@@ -91,6 +94,7 @@ export function ProfileSupport() {
           <ProfileAction disabled={busy} title="Cancel" onPress={close} />
         </ScrollView>
       </KeyboardAvoidingView>
+      <ErrorStrip modal />
     </Modal>}
   </View>;
 }

@@ -1,3 +1,4 @@
+import { ErrorStrip } from '../loading/ErrorStrip';
 import { useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
@@ -92,6 +93,7 @@ export function NotificationPanel({ close }: { close: () => void }) {
             <Text style={styles.action}>{list.phase === 'failed' ? 'Could not load notifications. Retry' : 'Load more'}</Text>
           </Pressable> : undefined} />
     </View>
+    <ErrorStrip modal />
   </Modal>;
 }
 

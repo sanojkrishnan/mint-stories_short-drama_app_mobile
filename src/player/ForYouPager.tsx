@@ -1,6 +1,8 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { ReloadPlayback } from './PlaybackIcon';
 import { usePagerLayout } from './usePagerLayout';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { ForYouProps, PlayerProps } from '../navigation/HomeStack';
 import { usePagedList } from '../catalogue/usePagedList';
@@ -9,7 +11,6 @@ import { waitForHistory } from '../services/progress';
 import type { Episode } from '../services/drama';
 import { FilmReel } from '../loading/FilmReel';
 import { colors } from '../theme/colors';
-import { usePalette } from '../theme/ThemeProvider';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { EpisodePoster } from './EpisodePoster';
 import { PlayerHeader } from './PlayerHeader';
@@ -25,7 +26,6 @@ type Props = {
 
 // Mount only the visible opener so prefetching never consumes additional guest previews.
 export function ForYouPager({ commenting, renderPlayer }: Props) {
-  const { panel, text } = usePalette();
   const navigation = useNavigation<ForYouProps['navigation']>();
   const { timer, scrubbing, drawerActive } = usePlayerControls();
   const cursor = useRef<string | null>(null);
@@ -35,6 +35,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
   const [picker, setPicker] = useState<PlayerProps['route']['params']>();
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
+  useErrorAlert(failed && 'Could not load episodes. Please try again.');
 
   // Keep the cursor independent of history changes while the feed is open.
   async function load(page: number, signal: AbortSignal) {
@@ -123,11 +124,11 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
       renderItem={renderPage} />}
     {(!current && phase === 'loading' || opening) && <FilmReel />}
     <ControlLayer><PlayerHeader openDetails={openEpisodes} current={1} title={current?.title} back={navigation.goBack} /></ControlLayer>
-    {(failed || phase === 'failed' || (!current && phase === 'idle')) &&
-      <Pressable onPress={failed ? openEpisodes : retry}
-        style={{ position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: panel, padding: 16 }}>
-        <Text style={{ color: text }}>{phase === 'idle' && !failed ? 'No playable series yet.' : 'Could not load. Retry'}</Text>
-      </Pressable>}
+    {current && phase === 'loading' && index === items.length - 1 &&
+      <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', bottom: 24, alignSelf: 'center', color: colors.background }}>Loading more series...</Text>}
+    {!current && phase === 'idle' && <Text style={{ alignSelf: 'center', top: '40%', color: colors.background }}>No playable series yet.</Text>}
+    {(failed || (phase === 'failed' && (!current || index === items.length - 1))) &&
+      <ReloadPlayback retry={failed ? openEpisodes : retry} />}
     {picker && <EpisodePicker {...picker} current={1} setVisible={() => setPicker(undefined)} selectEpisode={playEpisode} />}
   </View>;
 }

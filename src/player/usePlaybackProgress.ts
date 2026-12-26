@@ -8,13 +8,14 @@ import type { WatchProgress } from './watchProgress';
 export type Session = {
   dramaId: string;
   episodeNumber: number;
+  thumbnailUrl?: string;
   progress: WatchProgress;
   playbackId?: string;
 };
 
 // Bridge native events to a session that survives signed URL replacement.
 export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStatus, session: Session, pictureActive: boolean) {
-  const { dramaId, episodeNumber, progress, playbackId } = session;
+  const { dramaId, episodeNumber, thumbnailUrl, progress, playbackId } = session;
   const restored = useRef(false);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
 
@@ -38,7 +39,7 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
       void reportView(playbackId, sample, progress.coverage());
     }
     const position = progress.checkpoint();
-    if (position !== undefined) saveHistory(dramaId, episodeNumber, position);
+    if (position !== undefined) saveHistory(dramaId, episodeNumber, position, thumbnailUrl);
   }
 
   // Prevent samples from bridging playback interruptions.
@@ -58,7 +59,7 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
       const sample = progress.flushView();
       if (sample && playbackId) void reportView(playbackId, sample, progress.coverage());
       const position = progress.checkpoint(true);
-      if (position !== undefined) saveHistory(dramaId, episodeNumber, position);
+      if (position !== undefined) saveHistory(dramaId, episodeNumber, position, thumbnailUrl);
     }
 
     // Exclude background time and save before the OS suspends JavaScript.
@@ -73,7 +74,7 @@ export function usePlaybackProgress(player: VideoPlayer, status: VideoPlayerStat
       subscription.remove();
       flush();
     };
-  }, [progress, dramaId, episodeNumber, playbackId]);
+  }, [progress, dramaId, episodeNumber, thumbnailUrl, playbackId]);
 
   return foreground || pictureActive;
 }

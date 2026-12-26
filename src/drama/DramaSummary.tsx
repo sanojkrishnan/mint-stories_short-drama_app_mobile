@@ -1,3 +1,4 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
 import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useState } from 'react';
@@ -13,6 +14,7 @@ export function DramaSummary({ detail }: { detail: DramaDetail }) {
   const [selected, setSelected] = useState(detail.favorite);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  useErrorAlert(failed && 'Could not update your saved series.');
 
   // Save or remove a series for the current viewer.
   async function toggleFavorite() {

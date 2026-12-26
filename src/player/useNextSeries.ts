@@ -1,3 +1,4 @@
+import { showErrorAlert } from '../loading/useErrorAlert';
 import { useEffect, useRef, useState } from 'react';
 import { usePlayerControls } from './PlayerControls';
 import { useNavigation } from '@react-navigation/native';
@@ -81,8 +82,8 @@ export function useNextSeries(dramaId: string, final: boolean, publish?: (target
     }
     else {
       timer.stop();
-      setMessage(next === undefined ? 'Could not load the next series. Check your connection and replay to retry.'
-        : 'No other series is available. Tap play to watch again.');
+      if (next === undefined) showErrorAlert('Could not load the next series. Check your connection and replay to retry.');
+      setMessage(next === undefined ? '' : 'No other series is available. Tap play to watch again.');
     }
   }
 

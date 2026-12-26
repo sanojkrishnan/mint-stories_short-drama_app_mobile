@@ -1,3 +1,6 @@
+import { useErrorAlert } from '../loading/useErrorAlert';
+import { waitForHistory, waitForViews } from '../services/progress';
+import { waitForAutoSaves } from '../services/social';
 import { FieldNotice, PasswordField } from './ProfileFields';
 import { ProfileAction } from './ProfileAction';
 import { useState } from 'react';
@@ -31,6 +34,8 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
   const [target, setTarget] = useState('');
   const [submittedContact, setSubmittedContact] = useState(contactKey);
   const [message, setMessage] = useState('');
+  const [saved, setSaved] = useState(false);
+  useErrorAlert(message);
   const [busy, setBusy] = useState(false);
   const field = { minHeight: 52, backgroundColor: text + '06', borderColor: text + '26', borderWidth: 1, borderRadius: 12, color: text, padding: 14, fontSize: 16 };
   const login = !challenge && mode === 'login';
@@ -45,6 +50,7 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
     setCode('');
     setVerificationToken('');
     setTarget('');
+    setSaved(false);
     setMessage('');
     setMode(next);
   }
@@ -55,6 +61,7 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
     setBusy(true);
     setTarget('');
     setSubmittedContact(contactKey);
+    setSaved(false);
     setMessage('');
     try {
       await action();
@@ -105,6 +112,8 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
     if (login && !password) return invalid('Password', 'Enter your password to sign in.');
     if (!login && (password.length < 15 || !password.trim())) return invalid(passwordLabel, 'Use at least 15 characters.');
     if (!login && password !== confirm) return invalid('Confirm password', 'The passwords do not match.');
+    // Finish the guest's outstanding writes before the backend transfers the account.
+    if (!changing) await Promise.all([waitForHistory(), waitForViews(), waitForAutoSaves()]);
     if (challenge) {
       const { phone, email, displayName, idToken } = challenge;
       await passwordSession('verify', { phone, email, displayName, idToken, code: verificationToken, password });
@@ -114,7 +123,7 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
     else await passwordSession('reset', { ...contact, code: verificationToken, newPassword: password });
     switchMode(account ? 'settings' : 'login');
     await onSuccess();
-    if (account) setMessage('Password saved. Other sessions have been signed out.');
+    if (account) setSaved(true);
   }
 
   // Confirm before ending this device's session.
@@ -132,7 +141,8 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
   }
 
   const passwordLabel = challenge?.idToken ? 'Mint Stories password' : login ? 'Password' : 'New password';
-  const feedback = login && submittedContact !== contactKey ? '' : message;
+  const feedback = saved && !message ? 'Password saved. Other sessions have been signed out.'
+    : login && submittedContact !== contactKey ? '' : message;
 
   // Attach validation feedback to its input.
   function invalid(label: string, notice: string) {
