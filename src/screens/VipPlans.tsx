@@ -1,3 +1,4 @@
+import { MintCoinLoader } from '../loading/MintCoinLoader';
 import { GoldPill } from '../theme/GoldPill';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -28,7 +29,7 @@ export function VipBadge({ active = false }: { active?: boolean }) {
   </GoldPill>;
 }
 
-type Props = { products: Product[]; vipStartedAt?: string | null; vipUntil?: string | null; busy?: boolean;
+type Props = { products: Product[]; vipStartedAt?: string | null; vipUntil?: string | null; busy?: boolean; pending?: string;
   guest?: boolean; select?: (product: Product) => void };
 
 // Count down to the registration deadline even after returning from the background.
@@ -50,7 +51,7 @@ const benefits = [
 ];
 
 // Render the same signed-in offers and expiry across the player and Rewards.
-export function VipPlans({ products, vipStartedAt, vipUntil, busy, guest, select }: Props) {
+export function VipPlans({ products, vipStartedAt, vipUntil, busy, pending, guest, select }: Props) {
   const styles = useStyles();
   const [now, setNow] = useState(Date.now);
   const offer = products.find(product => product.offer)?.offer;
@@ -88,7 +89,8 @@ export function VipPlans({ products, vipStartedAt, vipUntil, busy, guest, select
         const discount = active && product.offer;
         const item = discount || product;
         return <Pressable key={item.id} accessibilityRole="button" disabled={busy} onPress={() => select?.(item)}
-          style={({ pressed }) => [styles.row, styles.plan, { opacity: pressed || busy ? 0.65 : 1 }]}>
+          style={({ pressed }) => [styles.row, styles.plan, { opacity: pressed || pending === item.id ? 0.65 : 1 }]}>
+          {pending === item.id && <MintCoinLoader compact />}
           <View style={{ flex: 1 }}>
             {!!discount && <Text style={styles.offer}>NEW MEMBER OFFER</Text>}
             <Text style={[styles.title, styles.planText]}>{product.title} VIP</Text>

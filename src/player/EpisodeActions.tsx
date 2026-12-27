@@ -1,6 +1,7 @@
+import { showErrorAlert } from '../loading/useErrorAlert';
 import { useErrorAlert } from '../loading/useErrorAlert';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { shareSeries } from '../services/shareSeries';
 import { setFavorite } from '../services/drama';
 import { startEpisodeSocial, recordEpisodeShare, setEpisodeLike, type SocialState } from '../services/social';
@@ -26,8 +27,8 @@ export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailU
   const [state, setState] = useState<SocialState>();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
-  useErrorAlert(failed && 'Could not load episode actions.');
-  const [busy, setBusy] = useState(false);
+  useErrorAlert(failed && 'Could not load episode actions.', retry);
+  const [busy, setBusy] = useState<Partial<Record<EpisodeAction, boolean>>>({});
 
   // Ignore late UI updates while allowing the save to finish.
   useEffect(() => {
@@ -60,9 +61,9 @@ export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailU
 
   // Dispatch native sharing or persist the selected action.
   async function performAction(action: EpisodeAction) {
-    if (!state || busy) return;
+    if (!state || busy[action]) return;
     if (action === 'comments') return setCommenting(true);
-    setBusy(true);
+    setBusy(previous => ({ ...previous, [action]: true }));
     try {
       if (action === 'like') updateState(await setEpisodeLike(episodeId, !state.liked));
       if (action === 'favorite') {
@@ -73,15 +74,15 @@ export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailU
         const shared = await shareSeries(state.title, number, synopsis, coverUrl, thumbnailUrl);
         if (shared) {
           const shareCount = await recordEpisodeShare(episodeId).catch(() => {
-            Alert.alert('Share opened', 'The share count could not be updated.');
+            showErrorAlert('Share opened. The share count could not be updated.');
           });
           if (typeof shareCount === 'number') updateState({ shareCount });
         }
       }
     } catch {
-      Alert.alert('Could not complete this action', 'Please try again.');
+      showErrorAlert('Could not complete this action. Please try again.');
     } finally {
-      setBusy(false);
+      setBusy(previous => ({ ...previous, [action]: false }));
     }
   }
 

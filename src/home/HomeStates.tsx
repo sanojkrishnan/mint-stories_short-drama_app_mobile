@@ -1,3 +1,4 @@
+import { StoryPlaceholder } from '../loading/StoryPlaceholder';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
@@ -11,6 +12,7 @@ export function HomeNotice({ message, retry, empty }: {
   const styles = useStyles();
   return (
     <View style={styles.notice}>
+      <StoryPlaceholder />
       <Text accessibilityRole="alert" style={styles.message}>{message}</Text>
       <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
         <Text style={styles.action}>{empty ? 'Refresh' : 'Retry'}</Text>

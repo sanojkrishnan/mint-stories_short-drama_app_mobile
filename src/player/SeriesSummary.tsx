@@ -22,7 +22,7 @@ export function SeriesSummary({ dramaId, total, seriesTitle, featuredCoverUrl, c
   const { text } = usePalette();
   const [story, setStory] = useState<Awaited<ReturnType<typeof getSeriesMetadata>>>();
   const [failed, setFailed] = useState(false);
-  useErrorAlert(failed && 'Could not load series details.');
+  useErrorAlert(failed && 'Could not load series details.', () => setAttempt(value => value + 1));
   const [attempt, setAttempt] = useState(0);
   const [broken, setBroken] = useState<string>();
   const [expanded, setExpanded] = useState(false);

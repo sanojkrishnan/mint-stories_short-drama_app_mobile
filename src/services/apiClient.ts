@@ -25,6 +25,7 @@ export type ApiResponse<T> = { success: true; data: T };
 type TokenResponse = Omit<Tokens, 'expiresAt'> & { expiresIn: number };
 type RetryRequest = InternalAxiosRequestConfig & { retried?: boolean; generation?: number };
 let generation = 0;
+let signingOut = false;
 let pendingRefresh: Promise<Tokens> | undefined;
 let sessionExpired: (() => void) | undefined;
 
@@ -61,13 +62,18 @@ export function storeSession(session: TokenResponse, rotation = false) {
 
 // Revoke the active refresh token and reset cached screens to a guest session.
 export async function signOut() {
-  await pendingRefresh?.catch(() => undefined);
-  const current = await readTokens();
+  if (signingOut) return;
+  signingOut = true;
   try {
-    if (current) await authentication.post('/auth/logout', { refreshToken: current.refreshToken });
-  } finally {
+    await pendingRefresh?.catch(() => undefined);
     generation++;
-    await clearTokens();
+    const current = await readTokens();
+    await Promise.all([
+      clearTokens(),
+      current && authentication.post('/auth/logout', { refreshToken: current.refreshToken }),
+    ]);
+  } finally {
+    signingOut = false;
     sessionExpired?.();
   }
 }
@@ -112,6 +118,7 @@ async function rotateTokens(rejectedToken: string) {
 
 /** Share one refresh because the backend consumes each refresh token once. */
 export function refreshSession(accessToken: string) {
+  if (signingOut) throw new axios.CanceledError();
   if (!pendingRefresh) {
     pendingRefresh = rotateTokens(accessToken).finally(
       // Permit a future refresh after success or failure.
@@ -147,6 +154,7 @@ async function authorize(config: InternalAxiosRequestConfig) {
   checkDestination(config);
   config.headers.delete('Authorization');
   if (publicRequest(config)) return config;
+  if (signingOut) throw new axios.CanceledError();
   const request = config as RetryRequest;
   request.generation ??= generation;
   if (request.generation !== generation || config.signal?.aborted) throw new axios.CanceledError();

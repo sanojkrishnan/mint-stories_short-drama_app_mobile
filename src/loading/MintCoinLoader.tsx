@@ -9,7 +9,7 @@ const FLIP_MS = 1500;
 const REST_MS = 350;
 
 // One slow, weighted coin flip with a short rest, all on the native thread.
-export function MintCoinLoader({ overlay = false, onVideo = false }: { overlay?: boolean; onVideo?: boolean }) {
+export function MintCoinLoader({ compact = false, overlay = false, onVideo = false }: { compact?: boolean; overlay?: boolean; onVideo?: boolean }) {
   const styles = useStyles();
   const phase = useRef(new Animated.Value(0)).current;
 
@@ -42,6 +42,8 @@ export function MintCoinLoader({ overlay = false, onVideo = false }: { overlay?:
   }, [phase]);
 
   const rotateY = phase.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  if (compact) return <Animated.View accessibilityRole="progressbar" accessibilityLabel="Loading rewards"
+    style={{ transform: [{ perspective: 300 }, { rotateY }] }}><MintCoin size={22} /></Animated.View>;
   const lift = phase.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -14, 0] });
   const shadowScale = phase.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.65, 1] });
   const shadowOpacity = phase.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.22, 0.08, 0.22] });

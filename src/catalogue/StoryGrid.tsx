@@ -1,3 +1,4 @@
+import { StoryPlaceholder } from '../loading/StoryPlaceholder';
 import { useErrorAlert } from '../loading/useErrorAlert';
 import { Spinner } from '../loading/Spinner';
 import { createThemeStyles } from '../theme/ThemeProvider';
@@ -21,7 +22,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
   const styles = useStyles();
   const [stories, setStories] = useState<Story[]>([]);
   const [phase, setPhase] = useState<'loading' | 'refresh' | 'more' | 'failed' | 'idle'>('loading');
-  useErrorAlert(phase === 'failed' && 'Could not load series. Please try again.');
+  useErrorAlert(phase === 'failed' && 'Could not load series. Please try again.', retry);
   const request = useRef<AbortController | null>(null);
   const nextPage = useRef(1);
   const dragged = useRef(false);
@@ -115,6 +116,7 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
     if (phase === 'failed') {
       return (
         <View style={styles.notice}>
+      <StoryPlaceholder />
           <Text style={styles.message} accessibilityRole="alert">Could not load stories.</Text>
           <Pressable onPress={retry} accessibilityRole="button" style={styles.retry}>
             <Text style={styles.action}>Retry</Text>

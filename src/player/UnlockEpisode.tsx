@@ -22,6 +22,7 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
   const route = useRoute<PlayerProps['route'] | ForYouProps['route']>();
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<'ad' | 'coins'>();
   const [error, setError] = useState('');
   useErrorAlert(error);
   const [showOffers, setShowOffers] = useState(false);
@@ -53,6 +54,7 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
   // Retry playback after confirmation.
   async function unlock(ad: boolean) {
     if (!wallet || busy) return;
+    setPending(ad ? 'ad' : 'coins');
     setBusy(true);
     setError('');
     try {
@@ -64,7 +66,7 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
       retry();
     } catch (failure) {
       setError(ad && failure instanceof Error ? failure.message : 'Unable to unlock. Please try again.');
-    } finally { setBusy(false); }
+    } finally { setPending(undefined); setBusy(false); }
   }
 
   // Preserve the locked episode when the viewer switches tabs to earn coins.
@@ -84,18 +86,18 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
       {wallet && <>
         <Text style={styles.title}>Unlock episode {number}</Text>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(true)}
-          style={({ pressed }) => [styles.watch, { opacity: pressed || busy ? 0.7 : 1 }]}>
-          <View style={styles.play} />
+          style={({ pressed }) => [styles.watch, { opacity: pressed ? 0.7 : 1 }]}>
+          {pending === 'ad' ? <MintCoinLoader compact /> : <View style={styles.play} />}
           <Text style={styles.action}>Watch ad to unlock</Text>
         </Pressable>
         <Pressable accessibilityRole="button" disabled={busy} onPress={openTasks}
-          style={({ pressed }) => [styles.tasks, { opacity: pressed || busy ? 0.7 : 1 }]}>
+          style={({ pressed }) => [styles.tasks, { opacity: pressed ? 0.7 : 1 }]}>
           <MintCoin size={21} /><Text style={styles.action}>Earn coins with tasks</Text>
         </Pressable>
         {wallet.ads > 1 && <Text style={styles.note}>{watched} of {wallet.ads} ads watched</Text>}
         {wallet.coins >= wallet.price &&
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(false)} style={styles.spend}>
-            <MintCoin size={22} /><Text style={styles.action}>Spend {mintAmount(wallet.price)}</Text>
+            {pending === 'coins' ? <MintCoinLoader compact /> : <MintCoin size={22} />}<Text style={styles.action}>Spend {mintAmount(wallet.price)}</Text>
           </Pressable>}
       </>}
     </View>
@@ -109,7 +111,6 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
           setWallet(next);
         }} />
     </UnlockOptions>}
-    {busy && !showOffers && <MintCoinLoader overlay />}
   </View>;
 }
 

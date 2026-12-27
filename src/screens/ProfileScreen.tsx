@@ -34,15 +34,17 @@ export function ProfileScreen() {
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [challenge, setChallenge] = useState<{ phone?: string; email?: string; idToken?: string; displayName?: string }>();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<'send' | 'google' | 'refresh'>();
+  const busy = !!pending;
   const [googleError, setGoogleError] = useState('');
   const [message, setMessage] = useState('');
-  useErrorAlert(googleError || message || (!profile && pass === null && 'Could not load your profile.'));
+  useErrorAlert(googleError || message || (!profile && pass === null && 'Could not load your profile.'), !profile ? () => run(refresh) : undefined);
   const field = { color: text, borderColor: text + '26', backgroundColor: text + '06', fontSize: 16, minHeight: 52, borderWidth: 1, padding: 14, borderRadius: 12 };
 
   // Serialize actions and present delivery or verification errors inline.
   async function run(action: () => Promise<void>) {
-    setBusy(true);
+    if (busy) return;
+    setPending(action === google ? 'google' : action === send ? 'send' : 'refresh');
     setGoogleError('');
     setMessage('');
     try { await action(); }
@@ -50,7 +52,7 @@ export function ProfileScreen() {
       const showError = action === google ? setGoogleError : setMessage;
       showError(axios.isAxiosError(error) ? error.response?.data?.message || 'Please retry.'
         : error instanceof Error ? error.message : 'Please retry.');
-    } finally { setBusy(false); }
+    } finally { setPending(undefined); }
   }
 
   // Only pull to refresh or account actions should request a new snapshot.
@@ -102,7 +104,7 @@ export function ProfileScreen() {
 
   const label = { color: text, fontWeight: '600' as const, fontSize: 14 };
   const googleIssue = googleAvailability(profile?.googleWebClientId);
-  const disabled = busy || !name.trim() || !contact.trim();
+  const disabled = !name.trim() || !contact.trim();
 
   // Switch input methods without losing the public name.
   function method(phone: boolean) {
@@ -140,7 +142,7 @@ export function ProfileScreen() {
           onDuplicate={notice => { setChallenge(undefined); setPasswordMode(true); setMessage(notice); }}
           cancel={() => { setChallenge(undefined); setPasswordMode(true); setMessage(''); }} />
           : <>
-            {!passwordMode && <ProfileAction title="Sign in with password" disabled={busy}
+            {!passwordMode && <ProfileAction title="Sign in with password" locked={busy}
               onPress={() => { setPasswordMode(true); setMessage(''); }} />}
             <View style={{ flexDirection: 'row', backgroundColor: text + '0D', padding: 4, borderRadius: 16 }}>
               {method(true)}{method(false)}
@@ -162,11 +164,11 @@ export function ProfileScreen() {
             </View>
         {passwordMode ? <PasswordPanel key={phoneMode ? 'phone' : 'email'} destination={destination} contactKey={country.iso + contact} onSuccess={finishSignIn}
           cancel={() => { setMessage(''); setGoogleError(''); setPasswordMode(false); }} /> : <>
-        <ProfileAction primary disabled={disabled} onPress={() => run(send)}
-          title={busy ? 'Please wait...' : phoneMode ? 'Send SMS code' : 'Send email code'} />
+        <ProfileAction primary disabled={disabled} locked={busy} onPress={() => run(send)}
+          title={pending === 'send' ? 'Please wait...' : phoneMode ? 'Send SMS code' : 'Send email code'} />
         </>}
           <Text style={{ textAlign: 'center', color: text, opacity: 0.6 }}>or</Text>
-          <ProfileAction title="Continue with Google" disabled={busy || !!googleIssue} onPress={() => run(google)} />
+          <ProfileAction title={pending === 'google' ? 'Please wait...' : 'Continue with Google'} locked={busy} disabled={!!googleIssue} onPress={() => run(google)} />
           <FieldNotice message={googleError} />
           {!!googleIssue && <Text style={{ color: text, textAlign: 'center' }}>{googleIssue}</Text>}
         </>}

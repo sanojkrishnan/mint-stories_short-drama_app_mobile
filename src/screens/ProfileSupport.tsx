@@ -91,7 +91,7 @@ export function ProfileSupport() {
           <Text style={{ color: text }}>Please leave out passwords, OTPs and payment details.</Text>
           {!!error && <Text accessibilityRole="alert" style={{ color: text, fontWeight: '700' }}>{error}</Text>}
           <ProfileAction primary disabled={busy} title={busy ? 'Sending...' : 'Send'} onPress={submit} />
-          <ProfileAction disabled={busy} title="Cancel" onPress={close} />
+          <ProfileAction locked={busy} title="Cancel" onPress={close} />
         </ScrollView>
       </KeyboardAvoidingView>
       <ErrorStrip modal />

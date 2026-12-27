@@ -28,28 +28,53 @@ function validTokens(value: unknown): value is Tokens {
     && Number.isFinite(tokens.expiresAt);
 }
 
-/** Read a session without treating device storage failures as a logout. */
-export async function readTokens(): Promise<Tokens | null> {
+let activeTokens: Tokens | null = null;
+let pendingWrite = Promise.resolve();
+let revision = 0;
+
+// Order keychain changes even when a previous native operation failed.
+function enqueueWrite(change: () => Promise<void>) {
+  const result = pendingWrite.then(change);
+  pendingWrite = result.catch(() => undefined);
+  return result;
+}
+
+// Only the refresh credential survives process termination, including legacy upgrades.
+export async function readRefreshToken(): Promise<string | null> {
+  await pendingWrite;
   const raw = await SecureStore.getItemAsync(sessionKey);
   if (!raw) return null;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return validTokens(parsed) ? parsed : null;
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.refreshToken === 'string' && parsed.refreshToken ? parsed.refreshToken : null;
   } catch {
     return null;
   }
 }
 
-/** Store both credentials together so rotation replaces the whole pair. */
+// Keep short-lived access tokens exclusively in process memory.
+export async function readTokens() {
+  await pendingWrite;
+  return activeTokens;
+}
+
+// Publish a new session only after the device keychain accepts the refresh credential.
 export async function saveTokens(tokens: Tokens) {
   if (!validTokens(tokens)) throw new Error('Invalid session response.');
-  await SecureStore.setItemAsync(sessionKey, JSON.stringify(tokens), {
-    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  const version = ++revision;
+  await enqueueWrite(async () => {
+    await SecureStore.setItemAsync(sessionKey, JSON.stringify({ refreshToken: tokens.refreshToken }), {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    });
+    if (version === revision) activeTokens = tokens;
   });
+  if (version !== revision) throw new Error('Session changed.');
   return tokens;
 }
 
 /** Remove credentials rejected by the authentication service. */
 export async function clearTokens() {
-  await SecureStore.deleteItemAsync(sessionKey);
+  revision++;
+  activeTokens = null;
+  await enqueueWrite(() => SecureStore.deleteItemAsync(sessionKey));
 }

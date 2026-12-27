@@ -33,7 +33,7 @@ export function ErrorStrip({ modal = false }: { modal?: boolean }) {
         <Circle cx={12} cy={12} r={10} fill="none" stroke={tint} strokeWidth={1.8} />
         <Path d="M12 7v6 M12 17v.1" stroke={tint} strokeWidth={2.3} strokeLinecap="round" />
       </Svg>
-      <Text style={[styles.message, { color: tint }]}>{notice.message}</Text>
+      <Text accessibilityRole="alert" style={[styles.message, { color: tint }]}>{notice.message}</Text>
       {notice.reload && <Pressable accessibilityRole="button" onPress={notice.reload} style={styles.reload}>
         <View style={[styles.divider, { backgroundColor: tint }]} />
         <Text style={{ color: tint, fontWeight: '800' }}>Reload</Text>

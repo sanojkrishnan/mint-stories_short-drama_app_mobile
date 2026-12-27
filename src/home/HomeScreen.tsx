@@ -28,7 +28,7 @@ export function HomeScreen({ navigation }: HomeProps) {
   const [data, setData] = useState<HomeData>();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  useErrorAlert(failed && 'Could not load Home. Check your connection and try again.');
+  useErrorAlert(failed && 'Could not load Home. Check your connection and try again.', reload);
   const request = useRef<AbortController | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef(new Map<string, number>());

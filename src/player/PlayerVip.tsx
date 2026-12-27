@@ -21,7 +21,7 @@ export function PlayerVip({ coinsOnly = false, close, activate, onProfile }: Pro
   const [offers, setOffers] = useState<Awaited<ReturnType<typeof getVipOffers>>>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  useErrorAlert(failed && (coinsOnly ? 'Could not load coin packs.' : 'Could not load VIP plans.'));
+  useErrorAlert(failed && (coinsOnly ? 'Could not load coin packs.' : 'Could not load VIP plans.'), () => setAttempt(value => value + 1));
   const [attempt, setAttempt] = useState(0);
 
   // Ignore responses after dismissal or a navigation change.
@@ -79,7 +79,6 @@ export function PlayerVip({ coinsOnly = false, close, activate, onProfile }: Pro
             <Text style={{ color: goldText, padding: 16 }}>Could not load {coinsOnly ? 'coin packs' : 'VIP plans'}. Tap to retry.</Text>
           </Pressable> : <MintCoinLoader />}
       </ScrollView>
-      {busy && <MintCoinLoader overlay />}
     </View>
     <ErrorStrip modal />
   </Modal>;

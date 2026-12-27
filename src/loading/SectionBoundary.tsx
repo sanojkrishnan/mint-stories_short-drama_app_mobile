@@ -1,3 +1,4 @@
+import { StoryPlaceholder } from '../loading/StoryPlaceholder';
 import { useErrorAlert } from './useErrorAlert';
 ﻿import { Component, Suspense, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -30,9 +31,10 @@ export function SectionStatus({ label = 'this section', screen, retry }: {
   label?: string; screen?: boolean; retry?: () => void;
 }) {
   const { surface, text } = usePalette();
-  useErrorAlert(!!retry && 'Could not load ' + label + '.');
+  useErrorAlert(!!retry && 'Could not load ' + label + '.', retry);
   return <View style={{ flex: screen ? 1 : undefined, padding: 18, gap: 10, alignItems: 'center',
     justifyContent: 'center', backgroundColor: surface }}>
+    {retry && screen && <StoryPlaceholder />}
     {!retry && <Spinner color={colors.primary} />}
     <Text accessibilityLiveRegion="polite" style={{ color: text, textAlign: 'center' }}>
       {retry ? 'Could not load ' + label + '.' : 'Loading ' + label + '…'}

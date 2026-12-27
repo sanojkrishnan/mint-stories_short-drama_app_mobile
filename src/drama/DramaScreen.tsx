@@ -16,7 +16,7 @@ export function DramaScreen({ route, navigation }: DramaProps) {
   const { dramaId } = route.params;
   const [detail, setDetail] = useState<DramaDetail>();
   const [error, setError] = useState<'missing' | 'failed'>();
-  useErrorAlert(error === 'missing' ? 'This series is no longer available.' : error === 'failed' && 'Could not load this series.');
+  useErrorAlert(error === 'missing' ? 'This series is no longer available.' : error === 'failed' && 'Could not load this series.', error === 'failed' ? () => setAttempt(value => value + 1) : undefined);
   const [attempt, setAttempt] = useState(0);
 
   // Reload the complete detail model when the selection or retry count changes.

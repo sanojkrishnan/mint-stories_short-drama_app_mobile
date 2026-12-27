@@ -36,7 +36,8 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
   const [message, setMessage] = useState('');
   const [saved, setSaved] = useState(false);
   useErrorAlert(message);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState('');
+  const busy = !!pending;
   const field = { minHeight: 52, backgroundColor: text + '06', borderColor: text + '26', borderWidth: 1, borderRadius: 12, color: text, padding: 14, fontSize: 16 };
   const login = !challenge && mode === 'login';
   const needsCode = (!!challenge || mode === 'reset') && !verificationToken;
@@ -58,7 +59,9 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
   // Keep network feedback local and avoid exposing request data.
   async function run(action: () => Promise<void>) {
     if (busy) return;
-    setBusy(true);
+    setPending(action === signOut ? 'Sign out' : action === sendCode
+      ? (account?.hasPassword ? 'Forgot password?' : 'Set password with a code')
+      : action === confirmCode ? 'Verify code' : title);
     setTarget('');
     setSubmittedContact(contactKey);
     setSaved(false);
@@ -82,7 +85,7 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
       if (reason === 'SAME_PASSWORD') setTarget('New password');
       setMessage(axios.isAxiosError(error) ? error.response?.data?.message || 'Check your connection and try again.'
         : error instanceof Error ? error.message : 'Please try again.');
-    } finally { setBusy(false); }
+    } finally { setPending(''); }
   }
 
   // Pin the destination for this challenge even if the contact field later changes.
@@ -136,8 +139,8 @@ export function PasswordPanel({ account, challenge, destination, contactKey, onS
 
   // Render a large touch target for the selected action.
   function button(title: string, action: () => void, primary = false, disabled = false) {
-    return <ProfileAction title={primary && busy ? 'Please wait...' : title}
-      primary={primary} disabled={busy || disabled} onPress={action} />;
+    return <ProfileAction title={pending === title ? 'Please wait...' : title}
+      primary={primary} locked={busy} disabled={disabled} onPress={action} />;
   }
 
   const passwordLabel = challenge?.idToken ? 'Mint Stories password' : login ? 'Password' : 'New password';

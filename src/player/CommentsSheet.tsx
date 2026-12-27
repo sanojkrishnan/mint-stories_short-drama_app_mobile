@@ -25,7 +25,7 @@ export function CommentsSheet({ episodeId, close, added }: Props) {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [postFailed, setPostFailed] = useState(false);
-  useErrorAlert(postFailed ? 'Could not post your comment. Please try again.' : failed && 'Could not load comments.');
+  useErrorAlert(postFailed ? 'Could not post your comment. Please try again.' : failed && 'Could not load comments.', failed && !postFailed ? loadMore : undefined);
 
   // Append older pages without changing the position of newer posts.
   const loadComments = useCallback(async (before?: string) => {

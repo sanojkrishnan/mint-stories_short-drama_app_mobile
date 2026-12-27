@@ -45,7 +45,7 @@ export function ForYouPager({ commenting, renderPlayer }: Props) {
     return { items: result.items, hasMore: !!result.nextCursor };
   }
 
-  const { items, phase, hasMore, loadMore, retry } = usePagedList(load);
+  const { items, phase, hasMore, loadMore, retry } = usePagedList(load, undefined, false);
   const current = items[index];
   const { list, height, measure, contentReady, cancelAlignment } = usePagerLayout<Opener>(index, commenting);
 

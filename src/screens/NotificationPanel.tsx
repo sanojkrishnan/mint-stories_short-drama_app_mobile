@@ -1,3 +1,4 @@
+import { showErrorAlert } from '../loading/useErrorAlert';
 import { ErrorStrip } from '../loading/ErrorStrip';
 import { useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -17,7 +18,8 @@ export function NotificationPanel({ close }: { close: () => void }) {
   const { surface, text } = usePalette();
   const insets = useSafeAreaInsets();
   const cursor = useRef<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string>();
+  const busy = !!pending;
   const [cleared, setCleared] = useState(false);
 
   // Adapt the release cursor to the shared paged list.
@@ -32,7 +34,7 @@ export function NotificationPanel({ close }: { close: () => void }) {
   // Only change the panel after the server confirms the action.
   async function submit(item?: ReleaseNotice) {
     if (busy || !list.items.length) return;
-    setBusy(true);
+    setPending(item?.id ?? 'clear');
     try {
       if (item) {
         await openNotification(item.id);
@@ -43,9 +45,9 @@ export function NotificationPanel({ close }: { close: () => void }) {
         setCleared(true);
       }
     } catch {
-      Alert.alert('Could not update notifications', 'Please try again.');
+      showErrorAlert('Could not update notifications. Please try again.');
     } finally {
-      setBusy(false);
+      setPending(undefined);
     }
   }
 
@@ -61,7 +63,7 @@ export function NotificationPanel({ close }: { close: () => void }) {
   function renderNotice({ item }: { item: ReleaseNotice }) {
     return <Pressable disabled={busy} accessibilityRole="button" onPress={() => void submit(item)}
       style={({ pressed }) => [styles.row, { borderColor: text + '22', opacity: pressed ? 0.6 : 1 }]}>
-      <View style={styles.dot} />
+      {pending === item.id ? <Spinner color={colors.primary} /> : <View style={styles.dot} />}
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={{ color: text, fontSize: 16, fontWeight: '700' }}>{item.title}</Text>
         <Text style={{ color: text, opacity: 0.75 }}>
@@ -79,11 +81,10 @@ export function NotificationPanel({ close }: { close: () => void }) {
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.title, { color: text }]}>Notifications</Text>
         {!cleared && !!list.items.length && <Pressable accessibilityRole="button" onPress={confirmClear}
-          disabled={busy} style={styles.button}><Text style={styles.action}>Clear</Text></Pressable>}
+          disabled={busy} style={styles.button}>{pending === 'clear' ? <Spinner color={colors.primary} /> : <Text style={styles.action}>Clear</Text>}</Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Close notifications" style={styles.button}
           disabled={busy} onPress={close}><Text style={{ color: text, fontSize: 26 }}>{'\u00d7'}</Text></Pressable>
       </View>
-      {busy && <Spinner color={colors.primary} />}
       <FlatList data={cleared ? [] : list.items} renderItem={renderNotice} keyExtractor={item => item.id}
         ListEmptyComponent={cleared || list.phase === 'idle' && !list.hasMore
           ? <Text style={[styles.empty, { color: text }]}>No unread notifications</Text> : undefined}

@@ -22,10 +22,10 @@ export function LibraryScreen({ navigation }: LibraryProps) {
   const styles = useStyles();
   const focused = useIsFocused();
   const [segment, setSegment] = useState<Segment>('favorites');
-  const [removing, setRemoving] = useState('');
+  const [removing, setRemoving] = useState(new Set<string>());
   const [error, setError] = useState('');
   useErrorAlert(error);
-  const pending = useRef(false);
+  const pending = useRef(new Set<string>());
 
   const { opening, openDrama } = useOpenSeries(navigation);
 
@@ -49,13 +49,13 @@ export function LibraryScreen({ navigation }: LibraryProps) {
 
   // Keep removal separate from opening the cover.
   function renderRemove(story: Story, remove: () => void) {
-    const busy = removing === story._id;
+    const busy = removing.has(story._id);
 
     // Remove the confirmed favorite from the current grid.
     async function removeFavorite() {
-      if (pending.current) return;
-      pending.current = true;
-      setRemoving(story._id);
+      if (pending.current.has(story._id)) return;
+      pending.current.add(story._id);
+      setRemoving(new Set(pending.current));
       setError('');
       try {
         await setFavorite(story._id, false);
@@ -63,14 +63,14 @@ export function LibraryScreen({ navigation }: LibraryProps) {
       } catch {
         setError('Could not remove this favorite. Please try again.');
       } finally {
-        pending.current = false;
-        setRemoving('');
+        pending.current.delete(story._id);
+        setRemoving(new Set(pending.current));
       }
     }
 
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={'Remove ' + story.title + ' from favorites'}
-        accessibilityState={{ busy }} style={styles.remove} onPress={removeFavorite} disabled={!!removing}>
+        accessibilityState={{ busy }} style={styles.remove} onPress={removeFavorite} disabled={busy}>
         {busy ? <Spinner color={colors.primary} /> : <Text style={styles.removeLabel}>Remove</Text>}
       </Pressable>
     );

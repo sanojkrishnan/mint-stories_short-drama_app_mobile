@@ -1,5 +1,5 @@
+import { showErrorAlert } from '../loading/useErrorAlert';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 import type { HomeProps, LibraryProps, PlayerProps } from '../navigation/HomeStack';
 import { getPlaybackStart } from '../services/drama';
 import type { Story } from '../services/home';
@@ -42,7 +42,7 @@ export function useSeriesOpener(play: (params: PlayerProps['route']['params']) =
       if (request.signal.aborted) return;
       const episode = current ?? episodes.find(item => item.episodeNumber === 1);
       if (!episode || !eligible.includes(episode.episodeNumber)) {
-        Alert.alert('No playable episode available', story.title);
+        showErrorAlert('No playable episode available for ' + story.title);
         return;
       }
       playRef.current({
@@ -50,7 +50,7 @@ export function useSeriesOpener(play: (params: PlayerProps['route']['params']) =
         episodes, eligible, requiresUnlock, total: lastReady, episodeNumber: episode.episodeNumber, positionSeconds,
       });
     } catch {
-      if (!request.signal.aborted) Alert.alert('Could not open this series', 'Tap the series to retry.');
+      if (!request.signal.aborted) showErrorAlert('Could not open this series. Tap the series to retry.');
     } finally {
       if (!request.signal.aborted) {
         pending.current = null;

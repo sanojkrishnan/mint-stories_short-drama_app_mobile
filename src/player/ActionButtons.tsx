@@ -12,7 +12,7 @@ const paths = {
   share: 'M2.9 10.1L20.4 3Q21.9 2.4 21.4 4L15.6 21Q15.1 22.2 14.3 21L10.3 14L2.9 11.6Q1.4 10.9 2.9 10.1ZM10.3 14L20.7 3.6',
 };
 export type EpisodeAction = keyof typeof paths;
-type Props = { state?: SocialState; busy: boolean; perform: (action: EpisodeAction) => void };
+type Props = { state?: SocialState; busy: Partial<Record<EpisodeAction, boolean>>; perform: (action: EpisodeAction) => void };
 
 // Keep the winding paths legible against both bright skies and dark scenes.
 function ActionIcon({ action, selected }: { action: EpisodeAction; selected?: boolean }) {
@@ -53,7 +53,7 @@ function ActionButton({ action, count, label, selected, disabled, perform, reduc
     { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [9, 0] }) },
   ] }}>
     <Pressable accessibilityRole="button" accessibilityLabel={count === undefined ? label : label + ', ' + count}
-      accessibilityState={{ disabled, selected, busy: count === undefined }} disabled={disabled}
+      accessibilityState={{ disabled, selected, busy: disabled }} disabled={disabled}
       onPressIn={() => pressScale(0.86)} onPressOut={() => pressScale(1)}
       onPress={() => perform(action)} style={styles.button}>
       <Animated.View pointerEvents="none" style={{ transform: [{ scale }] }}>
@@ -105,14 +105,14 @@ export function ActionButtons({ state, busy, perform }: Props) {
     return () => motion.stop();
   }, [ready, reduced, reveal]);
 
-  const shared = { disabled: busy || !ready, perform, reduced: reduced !== false, entrance, reveal };
+  const shared = { perform, reduced: reduced !== false, entrance, reveal };
   return <>
-    <ActionButton {...shared} index={0} action="like" label={state?.liked ? 'Unlike' : 'Like'}
+    <ActionButton {...shared} disabled={!ready || !!busy.like} index={0} action="like" label={state?.liked ? 'Unlike' : 'Like'}
       count={state?.likeCount} selected={state?.liked} />
-    <ActionButton {...shared} index={1} action="comments" label="Comments" count={state?.commentCount} />
-    <ActionButton {...shared} index={2} action="favorite" label={state?.favorite ? 'Remove saved series' : 'Save series'}
+    <ActionButton {...shared} disabled={!ready || !!busy.comments} index={1} action="comments" label="Comments" count={state?.commentCount} />
+    <ActionButton {...shared} disabled={!ready || !!busy.favorite} index={2} action="favorite" label={state?.favorite ? 'Remove saved series' : 'Save series'}
       count={state?.saveCount} selected={state?.favorite} />
-    <ActionButton {...shared} index={3} action="share" label="Share series, shares in seven days" count={state?.shareCount} />
+    <ActionButton {...shared} disabled={!ready || !!busy.share} index={3} action="share" label="Share series, shares in seven days" count={state?.shareCount} />
   </>;
 }
 

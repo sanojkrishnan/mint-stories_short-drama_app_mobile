@@ -1,3 +1,4 @@
+import { MintCoinLoader } from '../loading/MintCoinLoader';
 import { showErrorAlert } from '../loading/useErrorAlert';
 import { usePurchaseAccess } from './usePurchaseAccess';
 import { useVip } from '../services/VipMembership';
@@ -48,22 +49,20 @@ export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, c
   const { surface, goldText, dark, panel } = usePalette();
   const { update } = useVip();
   const canPurchase = usePurchaseAccess();
-  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState<string>();
 
   // Disable wallet actions while the native purchase sheet is open.
   async function buy(product: Product) {
     if (busy || !canPurchase(wallet.canPurchase === true)) return;
     setBusy(true);
-    setMessage('Waiting for store confirmation...');
+    setPending(product.id);
     try {
       const next = await purchase(wallet, product);
       confirmed(next);
       update(next);
-      setMessage('Purchase confirmed.');
     } catch (error) {
-      setMessage('');
       showErrorAlert(error instanceof Error ? error.message : 'Check your balance in Rewards.');
-    } finally { setBusy(false); }
+    } finally { setPending(undefined); setBusy(false); }
   }
 
   // Show the exact term and full one-time charge for each offer.
@@ -71,7 +70,8 @@ export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, c
     const label = mintAmount(product.coins ?? 0);
     return <Pressable accessibilityRole="button" key={product.id} disabled={busy} onPress={() => buy(product)}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12,
-        backgroundColor: dark ? panel : colors.coinHighlight, opacity: busy || pressed ? 0.65 : 1 })}>
+        backgroundColor: dark ? panel : colors.coinHighlight, opacity: pending === product.id || pressed ? 0.65 : 1 })}>
+      {pending === product.id && <MintCoinLoader compact />}
       <Text style={{ color: dark ? colors.coinHighlight : colors.ink, flex: 1, fontWeight: '900', fontSize: 15 }}>{label}</Text>
       <Text style={{ color: colors.ink, fontWeight: '900', fontSize: 16, backgroundColor: colors.coinGold,
         paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 }}>{'\u20b9' + product.price.toLocaleString('en-IN')}</Text>
@@ -87,7 +87,6 @@ export function StoreOffers({ coinsOnly, vipOnly, wallet, text, busy, setBusy, c
       </View>
       {wallet.products.filter(item => item.coins).map(offer)}
     </View>}
-    {!coinsOnly && <VipPlans products={wallet.products} vipStartedAt={wallet.vipStartedAt} vipUntil={wallet.vipUntil} busy={busy} select={buy} />}
-    {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
+    {!coinsOnly && <VipPlans products={wallet.products} vipStartedAt={wallet.vipStartedAt} vipUntil={wallet.vipUntil} busy={busy} pending={pending} select={buy} />}
   </View>;
 }

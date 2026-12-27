@@ -27,7 +27,7 @@ export default function App() {
   }, [intro]);
 
   const [phase, setPhase] = useState<'starting' | 'ready' | 'failed'>('starting');
-  useErrorAlert(phase === 'failed' && 'Could not start Mint Stories. Check your connection and try again.', restart);
+  useErrorAlert(intro === 'done' && phase === 'failed' && 'Could not start Mint Stories. Check your connection and try again.', restart);
 
   /** Unmount all user screens before establishing a new session. */
   function restart() {

@@ -1,5 +1,6 @@
+import { showErrorAlert } from '../loading/useErrorAlert';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import { isPictureInPictureSupported, VideoView } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
@@ -36,8 +37,7 @@ export function usePictureInPicture() {
   function unavailable() {
     if (!pending.current) return;
     clearRequest();
-    Alert.alert('Picture in picture unavailable',
-      'Allow picture in picture for Mint Stories in device settings. Use a native build with picture in picture enabled.');
+    showErrorAlert('Picture in picture unavailable. Check your device settings and app version.');
   }
 
   // Also support manual entry on devices without automatic picture in picture.

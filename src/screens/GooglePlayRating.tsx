@@ -1,7 +1,8 @@
+import { showErrorAlert } from '../loading/useErrorAlert';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme/colors';
 import Constants from 'expo-constants';
-import { Alert, Linking, Platform, Pressable, Text } from 'react-native';
+import { Linking, Platform, Pressable, Text } from 'react-native';
 import { usePalette } from '../theme/ThemeProvider';
 
 // Keep store ratings separate from coin tasks.
@@ -13,7 +14,7 @@ export function GooglePlayRating() {
   function rateApp() {
     const packageName = Constants.expoConfig?.android?.package ?? 'com.voxmint.mintstories';
     Linking.openURL('https://play.google.com/store/apps/details?id=' + encodeURIComponent(packageName))
-      .catch(() => Alert.alert('Could not open Google Play.'));
+      .catch(() => showErrorAlert('Could not open Google Play.'));
   }
 
   return <Pressable accessibilityRole="link" onPress={rateApp}

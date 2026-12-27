@@ -5,11 +5,11 @@ type Batch<T> = { items: T[]; hasMore: boolean };
 type Loader<T> = (page: number, signal: AbortSignal) => Promise<Batch<T>>;
 
 // Load pages sequentially and keep the previous results visible during retries.
-export function usePagedList<T extends { _id: string }>(load: Loader<T>, seed?: Batch<T>) {
+export function usePagedList<T extends { _id: string }>(load: Loader<T>, seed?: Batch<T>, offerReload = true) {
   // Avoid requesting past the final page when every item is already visible.
   const [items, setItems] = useState(seed?.items ?? []);
   const [phase, setPhase] = useState<'idle' | 'loading' | 'failed'>(seed ? 'idle' : 'loading');
-  useErrorAlert(phase === 'failed' && 'Could not load the list. Check your connection and try again.');
+  useErrorAlert(phase === 'failed' && 'Could not load the list. Check your connection and try again.', offerReload ? fetchMore : undefined);
   const next = useRef(seed ? (seed.hasMore ? 2 : 0) : 1);
   const pending = useRef<AbortController | null>(null);
 

@@ -1,15 +1,15 @@
 import axios from 'axios';
 import { requestSession } from './apiClient';
-import { clearTokens, readTokens, type Tokens } from './tokenStorage';
+import { clearTokens, readRefreshToken, type Tokens } from './tokenStorage';
 
 let launching: Promise<Tokens> | undefined;
 
 /** Rotate a saved session on every launch, falling back to a fresh guest. */
 async function restoreSession() {
-  const stored = await readTokens();
+  const stored = await readRefreshToken();
   if (stored) {
     try {
-      return await requestSession(stored.refreshToken);
+      return await requestSession(stored);
     } catch (error) {
       if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error;
       await clearTokens();

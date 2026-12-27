@@ -24,7 +24,7 @@ export function RewardsScreen() {
   const { surface } = usePalette();
   const [retrying, setRetrying] = useState(false);
   const [failed, setFailed] = useState(false);
-  useErrorAlert(!retrying && !profile && pass === null && 'Could not load your account.');
+  useErrorAlert(!retrying && !profile && pass === null && 'Could not load your account.', retryAccount);
 
   // Retry membership only, without submitting a task or starting checkout.
   async function retryAccount() {
@@ -58,9 +58,10 @@ function EarnRewards() {
   const [tasksTop, setTasksTop] = useState<number>();
   const { text, surface } = usePalette();
   const [wallet, setWallet] = useState<Wallet>();
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState('refresh');
   const [message, setMessage] = useState('');
-  useErrorAlert(message);
+  useErrorAlert(message, () => run());
 
   // Jump directly to earning tasks when opening Rewards from a locked episode.
   useEffect(() => {
@@ -77,6 +78,8 @@ function EarnRewards() {
 
   // Read confirmed task progress for the current viewer.
   async function run(task?: Task | 'checkin') {
+    if (busy) return;
+    setPending(task === 'checkin' ? 'checkin' : task?._id ?? 'refresh');
     let recorded = false;
     setBusy(true);
     setMessage('');
@@ -105,7 +108,7 @@ function EarnRewards() {
       if (recorded) return setMessage('Reward recorded. Tap Refresh rewards to update your balance.');
       setMessage(axios.isAxiosError(error) ? error.response?.data?.message || 'Please retry.'
         : error instanceof Error ? error.message : 'Please retry.');
-    } finally { setBusy(false); }
+    } finally { setPending(''); setBusy(false); }
   }
 
   // Load once per account. Cooldowns and tab focus do not trigger network calls.
@@ -146,7 +149,7 @@ function EarnRewards() {
           })}
         </View>
         <RewardButton title={wallet.checkin.claimed ? 'Checked in today' : (wallet.vipUntil ? 'Check in for ' : 'Watch 1 ad to check in for ') +
-          mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])} disabled={busy || wallet.checkin.claimed}
+          mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])} disabled={wallet.checkin.claimed} pending={pending === 'checkin'} locked={busy}
           onPress={() => run('checkin')} />
       </View>}
       <SectionBoundary label="store offers"><StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy} confirmed={setWallet} /></SectionBoundary>
@@ -157,38 +160,39 @@ function EarnRewards() {
           wait.count >= wait.limit ? 'Daily limit reached' : 'Next link'} at {new Date(wait.available).toLocaleTimeString()}
       </Text>)}
       {!!wallet.waits?.length && <Text style={{ color: text }}>Tap Refresh rewards after the wait to see new tasks.</Text>}
-      {wallet.tasks.map(task => <SectionBoundary key={task._id} label="this task"><TaskCard key={task._id} task={task} busy={busy} submit={() => run(task)} /></SectionBoundary>)}
+      {wallet.tasks.map(task => <SectionBoundary key={task._id} label="this task"><TaskCard key={task._id} task={task} pending={pending === task._id} busy={busy} submit={() => run(task)} /></SectionBoundary>)}
       {!wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
     </>}
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
-    <RewardButton title={busy ? 'Please wait...' : 'Refresh rewards'} secondary
-      disabled={busy} onPress={() => run()} />
+    <RewardButton title="Refresh rewards" secondary pending={pending === 'refresh'}
+      locked={busy} onPress={() => run()} />
     <GooglePlayRating />
     </ScrollView>
-    {busy && <MintCoinLoader overlay />}
+    {busy && !wallet && <MintCoinLoader overlay />}
   </SafeAreaView>;
 }
 
 // Share touch feedback and sizing across sign-in, tasks and refresh.
-function RewardButton({ title, onPress, disabled, secondary }: {
-  title: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
+function RewardButton({ title, onPress, disabled, secondary, pending, locked }: {
+  title: string; onPress: () => void; disabled?: boolean; secondary?: boolean; pending?: boolean; locked?: boolean;
 }) {
   const { text } = usePalette();
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || locked, busy: pending }} disabled={disabled || locked}
     onPress={onPress} style={({ pressed }) => ({
       flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, minHeight: 54,
       borderRadius: 18, paddingHorizontal: 14, alignSelf: 'stretch', opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
       backgroundColor: secondary ? colors.primary + '14' : colors.primary,
     })}>
+    {pending && <MintCoinLoader compact />}
     <Text style={{ color: secondary ? text : colors.background, fontSize: 16, fontWeight: '800',
       flexShrink: 1, textAlign: 'center' }}>{title}</Text>
-    {!secondary && <Text style={{ color: colors.background, fontSize: 23 }}>{'\u2192'}</Text>}
+    {!secondary && !pending && <Text style={{ color: colors.background, fontSize: 23 }}>{'\u2192'}</Text>}
   </Pressable>;
 }
 
 // Use one action per eligible task.
-function TaskCard({ task, busy, submit }: {
-  task: Task; busy: boolean; submit: () => Promise<void>;
+function TaskCard({ task, busy, pending, submit }: {
+  task: Task; busy: boolean; pending: boolean; submit: () => Promise<void>;
 }) {
   const { text } = usePalette();
   return <View style={{ gap: 12, borderRadius: 16, backgroundColor: colors.primary + '18', padding: 16 }}>
@@ -196,7 +200,7 @@ function TaskCard({ task, busy, submit }: {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <MintCoin /><Text style={{ color: text, fontWeight: '700' }}>+{mintAmount(task.coins)}</Text>
     </View>
-    <RewardButton disabled={busy} title={task.kind === 'ad' ? 'Watch ad' :
+    <RewardButton pending={pending} locked={busy} title={task.kind === 'ad' ? 'Watch ad' :
       task.builtin === 'invite' ? 'Invite friends' : task.builtin === 'share' ? 'Share with friends' :
       task.queue === 'video' ? 'Open video' : task.queue === 'follow' ? 'Open channel or profile' : 'Open task'}
       onPress={submit} />
