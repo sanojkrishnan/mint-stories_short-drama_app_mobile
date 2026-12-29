@@ -15,6 +15,7 @@ import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { PlayerHeader } from './PlayerHeader';
 import { EpisodePoster } from './EpisodePoster';
 import { EpisodePicker } from './EpisodePicker';
+import { EpisodeSelection, type Selection } from './EpisodeSelection';
 
 type Props = {
   eligible: number[];
@@ -22,7 +23,6 @@ type Props = {
   title?: string;
   featuredCoverUrl?: string;
   coverUrl?: string;
-  commenting: boolean;
   dramaId: string;
   episodes: Episode[];
   total: number;
@@ -32,7 +32,7 @@ type Props = {
 };
 
 // Give every episode number a page, including gaps in the ready catalogue.
-export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCoverUrl, title, commenting, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
+export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCoverUrl, title, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
   const { timer, scrubbing, drawerActive } = usePlayerControls();
   const target = useRef<number | null>(null);
   const [accessState, setAccessState] = useState<'idle' | 'loading' | 'failed'>('idle');
@@ -41,6 +41,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
   const [current, setCurrent] = useState(initialNumber);
   const [sliding, setSliding] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [selection, setSelection] = useState<Selection>();
 
   const [unpaid, setUnpaid] = useState(requiresUnlock);
   const [numbers, setNumbers] = useState(eligible);
@@ -97,7 +98,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
   const { available, failed, loading, retry } = useEpisodeWindow(dramaId, current, episodes, total);
   const count = Math.max(total, initialNumber, episodes.at(-1)?.episodeNumber ?? 0);
   const currentIndex = numbers.indexOf(current);
-  const { list, height, measure, contentReady, checkOffset, cancelAlignment } = usePagerLayout<number>(currentIndex, commenting);
+  const { list, height, measure, contentReady, checkOffset, cancelAlignment } = usePagerLayout<number>(currentIndex);
   const missing = !available.has(current) && (!loading || failed);
 
   // Never leave navigation hidden when fetching the next page fails.
@@ -112,7 +113,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
 
   // Select the page where native vertical paging stopped.
   function finishSwipe(index: number) {
-    if (commenting || scrubbing || drawerActive) return;
+    if (scrubbing || drawerActive) return;
     if (dragOrigin.current === null && target.current === null) return;
     target.current = null;
     setSliding(false);
@@ -149,6 +150,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
 
   // Let a manual drag override automatic advancement.
   function beginDrag() {
+    setSelection(undefined);
     cancelAlignment();
     settle.begin();
     dragOrigin.current = current;
@@ -159,8 +161,8 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
     setSliding(false);
   }
 
-  // Keep the outgoing decoder mounted until an adjacent slide reaches its destination.
-  function selectEpisode(number: number, automatic = false) {
+  // Use native paging for autoplay and a single directional slide for picker jumps.
+  function selectEpisode(number: number, automatic = false, animate = false) {
     const index = numbers.indexOf(number);
     if (index < 0) return;
     request.current?.abort();
@@ -170,7 +172,8 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
     cancelAlignment();
     dragOrigin.current = null;
     setAutomaticTarget(automatic && number === current + 1 ? number : undefined);
-    const adjacent = Math.abs(index - currentIndex) === 1;
+    const adjacent = automatic && Math.abs(index - currentIndex) === 1;
+    setSelection(animate ? { from: current, to: number, thumbnail: available.get(current)?.thumbnailUrl } : undefined);
     setSliding(adjacent);
     target.current = adjacent ? number : null;
     if (!adjacent) setCurrent(number);
@@ -210,16 +213,16 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
         publish: setFollowing, onStarted: refreshAfterStart, automatic: automaticTarget === item,
       });
     }
-    return <View style={{ height, justifyContent: 'center' }}>
+    return <EpisodeSelection height={height} cover={coverUrl} selection={selection?.to === item ? selection : undefined}>
       {nearby && <EpisodePoster key={episode?.thumbnailUrl ?? 'cover'} thumbnail={episode?.thumbnailUrl} cover={coverUrl} />}
       {content}
-    </View>;
+    </EpisodeSelection>;
   }
 
   return (
     <View style={styles.container} onLayout={measure}>
       {height > 0 && (
-        <FlatList scrollEnabled={!commenting && !scrubbing && !drawerActive} ref={list} onContentSizeChange={contentReady} data={numbers} pagingEnabled initialScrollIndex={eligible.indexOf(initialNumber)}
+        <FlatList scrollEnabled={!scrubbing && !drawerActive} ref={list} onContentSizeChange={contentReady} data={numbers} pagingEnabled initialScrollIndex={eligible.indexOf(initialNumber)}
           ListFooterComponent={following && current === count ?
             <View style={{ height }}><SeriesIntro title={following.title} loading /></View> : undefined}
           initialNumToRender={3} windowSize={3} getItemLayout={layout} renderItem={renderPage}
@@ -230,7 +233,7 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
       {accessState === 'loading' && <VideoLoader />}
       {accessState === 'failed' && <ReloadPlayback retry={() => void refreshAccess()} />}
       {picking && <EpisodePicker seriesTitle={title} featuredCoverUrl={featuredCoverUrl} coverUrl={coverUrl} eligible={numbers} requiresUnlock={unpaid} dramaId={dramaId} episodes={episodes} total={count} current={current}
-        setVisible={setPicking} selectEpisode={selectEpisode} />}
+        setVisible={setPicking} selectEpisode={(number, animate) => selectEpisode(number, false, animate)} />}
     </View>
   );
 }

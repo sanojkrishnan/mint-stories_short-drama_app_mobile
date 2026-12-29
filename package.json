@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@react-native-google-mobile-ads/facebook": "17.6.0",
     "@react-native-google-signin/google-signin": "^17.0.0",
     "@react-native-masked-view/masked-view": "^0.3.2",
     "@react-navigation/bottom-tabs": "^7.0.0",

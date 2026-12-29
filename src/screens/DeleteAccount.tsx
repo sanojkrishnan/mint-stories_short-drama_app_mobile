@@ -55,7 +55,7 @@ export function DeleteAccount() {
 
   return <View style={{ gap: 14, borderWidth: 1, borderColor: text + '44', borderRadius: 16, padding: 16 }}>
     <Text accessibilityRole="header" style={{ color: text, fontSize: 19, fontWeight: '800' }}>Delete account</Text>
-    <Text style={{ color: text, lineHeight: 21 }}>Your profile, watch history, saved shows, likes and comments will be deleted. You will lose your balance, unlocked episodes and remaining VIP access.</Text>
+    <Text style={{ color: text, lineHeight: 21 }}>Your profile, watch history, saved shows and likes will be deleted. You will lose your balance, unlocked episodes and remaining VIP access.</Text>
     <Text style={{ color: text, lineHeight: 21 }}>We retain coded records of your verified sign-in details and app installation to prevent repeat welcome offers. Support messages and existing viewing reports remain separate.</Text>
     <PasswordField label="Current password" existing busy={busy} value={password} update={setPassword} error={error} />
     <ProfileAction primary title="Keep account" onPress={cancel} disabled={busy} />

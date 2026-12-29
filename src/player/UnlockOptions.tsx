@@ -127,7 +127,7 @@ export function UnlockOptions({ children, busy, open, setOpen }: {
       <View style={styles.grip} />
       <View style={styles.row}>
         <MintCoin size={24} />
-        <Text style={styles.title}>Buy Mint Coins &amp; VIP Pass</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.title}>Buy Mint Coins &amp; VIP Pass</Text>
       </View>
     </View>
   );
@@ -191,8 +191,8 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
     backgroundColor: palette.panel, borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   handle: { alignItems: 'center', paddingBottom: 16 },
   grip: { width: 46, height: 4, borderRadius: 2, backgroundColor: palette.text + '80', marginVertical: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 17, color: palette.text, fontWeight: '700', textAlign: 'center' },
+  row: { paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flexShrink: 1, fontSize: 17, color: palette.text, fontWeight: '700', textAlign: 'center' },
   content: { padding: 16, paddingTop: 4, gap: 16 },
 }));
 

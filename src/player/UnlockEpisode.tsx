@@ -2,7 +2,7 @@ import { useErrorAlert } from '../loading/useErrorAlert';
 import { ReloadPlayback } from './PlaybackIcon';
 import { useEffect, useState } from 'react';
 import { MintCoin, mintAmount } from '../theme/MintCoin';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { MintCoinLoader } from '../loading/MintCoinLoader';
 import { UnlockOptions } from './UnlockOptions';
 import { StoreOffers } from '../screens/StoreOffers';
@@ -18,6 +18,8 @@ type Props = { onSpent: (amount: number) => void; number: number; episodeId: str
 // Offer an explicit unlock choice before charging or starting an ad.
 export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
   const { text } = usePalette();
+  const { height, width, fontScale } = useWindowDimensions();
+  const compact = height < 620 || width / fontScale < 330;
   const navigation = useNavigation<PlayerProps['navigation']>();
   const route = useRoute<PlayerProps['route'] | ForYouProps['route']>();
   const [wallet, setWallet] = useState<Wallet>();
@@ -81,23 +83,23 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
 
   const watched = wallet?.watched.filter(id => id === episodeId).length ?? 0;
   return <View style={styles.screen}>
-    <View style={styles.center}>
+    <View style={[styles.center, compact && { gap: 6, paddingHorizontal: 10 }]}>
       {!wallet && !error && <MintCoinLoader onVideo />}
       {wallet && <>
-        <Text style={styles.title}>Unlock episode {number}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.title}>Unlock episode {number}</Text>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(true)}
           style={({ pressed }) => [styles.watch, { opacity: pressed ? 0.7 : 1 }]}>
           {pending === 'ad' ? <MintCoinLoader compact /> : <View style={styles.play} />}
-          <Text style={styles.action}>Watch ad to unlock</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>Watch ad to unlock</Text>
         </Pressable>
         <Pressable accessibilityRole="button" disabled={busy} onPress={openTasks}
           style={({ pressed }) => [styles.tasks, { opacity: pressed ? 0.7 : 1 }]}>
-          <MintCoin size={21} /><Text style={styles.action}>Earn coins with tasks</Text>
+          <MintCoin size={21} /><Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>Earn coins with tasks</Text>
         </Pressable>
         {wallet.ads > 1 && <Text style={styles.note}>{watched} of {wallet.ads} ads watched</Text>}
         {wallet.coins >= wallet.price &&
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(false)} style={styles.spend}>
-            {pending === 'coins' ? <MintCoinLoader compact /> : <MintCoin size={22} />}<Text style={styles.action}>Spend {mintAmount(wallet.price)}</Text>
+            {pending === 'coins' ? <MintCoinLoader compact /> : <MintCoin size={22} />}<Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>Spend {mintAmount(wallet.price)}</Text>
           </Pressable>}
       </>}
     </View>

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import type { SocialState } from '../services/social';
 import { colors } from '../theme/colors';
 import { LikeHeart } from './LikeHeart';
 
 const paths = {
   like: 'M12 21.1C10 19.6 2.2 14.2 2.2 8.5A5.4 5.4 0 0 1 12 5.4A5.4 5.4 0 0 1 21.8 8.5C21.8 14.2 14 19.6 12 21.1Z',
-  comments: 'M21.5 11.5C21.5 16.6 17.2 20.4 12 20.4C10.7 20.4 9.4 20.2 8.2 19.8L3 21.4L4.4 16.7C3.2 15.2 2.5 13.5 2.5 11.5C2.5 6.5 6.8 2.6 12 2.6S21.5 6.5 21.5 11.5Z',
   favorite: 'M6.8 3H17.2Q19 3 19 4.8V20.2Q19 21.6 17.8 20.8L12 17L6.2 20.8Q5 21.6 5 20.2V4.8Q5 3 6.8 3Z',
   share: 'M2.9 10.1L20.4 3Q21.9 2.4 21.4 4L15.6 21Q15.1 22.2 14.3 21L10.3 14L2.9 11.6Q1.4 10.9 2.9 10.1ZM10.3 14L20.7 3.6',
 };
@@ -21,8 +20,6 @@ function ActionIcon({ action, selected }: { action: EpisodeAction; selected?: bo
       strokeLinejoin="round" fill={colors.ink} fillOpacity={0.18} />
     <Path d={paths[action]} stroke={colors.background} strokeWidth={selected ? 1.35 : 1.9}
       strokeLinejoin="round" strokeLinecap="round" fill={selected ? colors.primary : 'none'} />
-    {action === 'comments' && [8, 12, 16].map(x =>
-      <Circle key={x} cx={x} cy={11.5} r={1.15} fill={colors.background} />)}
   </Svg>;
 }
 
@@ -68,7 +65,7 @@ function ActionButton({ action, count, label, selected, disabled, perform, reduc
   </Animated.View>;
 }
 
-// Use one native entrance timeline for the four controls and a separate fade for real totals.
+// Use one native entrance timeline for the three controls and a separate fade for real totals.
 export function ActionButtons({ state, busy, perform }: Props) {
   const [reduced, setReduced] = useState<boolean>();
   const entrance = useRef(new Animated.Value(0)).current;
@@ -109,10 +106,9 @@ export function ActionButtons({ state, busy, perform }: Props) {
   return <>
     <ActionButton {...shared} disabled={!ready || !!busy.like} index={0} action="like" label={state?.liked ? 'Unlike' : 'Like'}
       count={state?.likeCount} selected={state?.liked} />
-    <ActionButton {...shared} disabled={!ready || !!busy.comments} index={1} action="comments" label="Comments" count={state?.commentCount} />
-    <ActionButton {...shared} disabled={!ready || !!busy.favorite} index={2} action="favorite" label={state?.favorite ? 'Remove saved series' : 'Save series'}
+    <ActionButton {...shared} disabled={!ready || !!busy.favorite} index={1} action="favorite" label={state?.favorite ? 'Remove saved series' : 'Save series'}
       count={state?.saveCount} selected={state?.favorite} />
-    <ActionButton {...shared} disabled={!ready || !!busy.share} index={3} action="share" label="Share series, shares in seven days" count={state?.shareCount} />
+    <ActionButton {...shared} disabled={!ready || !!busy.share} index={2} action="share" label="Share series, shares in seven days" count={state?.shareCount} />
   </>;
 }
 

@@ -10,8 +10,8 @@ import { colors } from '../theme/colors';
 import { reportView } from '../services/progress';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { PictureButton, usePictureInPicture } from './PictureInPicture';
-import { PauseBanner } from './PauseBanner';
 import { SeekBar } from './SeekBar';
+import { pictureFrame, videoFit } from './videoLayout';
 import { usePlaybackProgress, type Session } from './usePlaybackProgress';
 
 // Request regular progress events while the native HLS decoder is active.
@@ -22,7 +22,6 @@ function initializePlayer(player: VideoPlayer) {
 type Props = {
   rendered: boolean;
   speed: number;
-  setBanner: (visible: boolean) => void;
   title: string;
   synopsis?: string;
   onFirstFrame: () => void;
@@ -36,7 +35,7 @@ type Props = {
 };
 
 // Bind controls to the native player for the lifetime of one signed URL.
-export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFirstFrame, source, session,
+export function VideoSurface({ rendered, speed, title, synopsis, onFirstFrame, source, session,
   onError, next, replay, suspended, wantsPlayback }: Props) {
   const player = useVideoPlayer({ uri: source.url, contentType: 'hls' }, initializePlayer);
   const [boost, setBoost] = useState(false);
@@ -71,8 +70,8 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
   const ended = useRef(false);
   const window = useWindowDimensions();
   const [viewport, setViewport] = useState({ width: window.width, height: window.height });
-  const space = viewport.width >= 320 && viewport.height >= 540;
-  const pictureWidth = Math.min(viewport.width, viewport.height * 9 / 16);
+  const { videoTrack } = useEvent(player, 'videoTrackChange', { videoTrack: player.videoTrack });
+  const fit = videoFit(viewport, videoTrack?.size, picture.active);
 
   const mounted = useRef(true);
   // Ignore late acknowledgements after a swipe or exit.
@@ -150,10 +149,8 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
           startsPictureInPictureAutomatically={autoPicture}
           onPictureInPictureStart={picture.started} onPictureInPictureStop={picture.stopped}
           surfaceType="textureView" useExoShutter={false} player={player}
-          style={picture.active ? { position: 'absolute', width: pictureWidth, aspectRatio: 9 / 16,
-            left: (viewport.width - pictureWidth) / 2, top: (viewport.height - pictureWidth * 16 / 9) / 2 }
-            : StyleSheet.absoluteFill}
-          onFirstFrameRender={onFirstFrame} contentFit="cover" nativeControls={false} />
+          style={picture.active ? { position: 'absolute', ...pictureFrame(viewport) } : StyleSheet.absoluteFill}
+          onFirstFrameRender={onFirstFrame} contentFit={fit} nativeControls={false} />
       </VideoBlurTarget>
       <Pressable style={styles.tap} onPress={togglePlayback} accessibilityRole="button"
         accessibilityLabel={hidden ? 'Show controls' : isPlaying ? 'Pause' : 'Play'}>
@@ -178,7 +175,6 @@ export function VideoSurface({ rendered, speed, setBanner, title, synopsis, onFi
           }
           void picture.open();
         }} />}
-      {source.allowBanner && space && foreground && !ended.current && paused && <PauseBanner setBanner={setBanner} />}
       <PlaybackDetails title={title} synopsis={synopsis} />
       <SeekBar position={position} duration={duration} onSeek={seek} />
       </ControlLayer>

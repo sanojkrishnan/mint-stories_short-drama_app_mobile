@@ -15,28 +15,29 @@ const Mask = supportsBlur
 export const VideoBlurTarget = blur?.BlurTargetView ?? View;
 const triangle = 'M14 20 C14 10 22 6 30 11 L57 27 C65 32 65 40 57 45 L30 61 C22 66 14 62 14 52 Z';
 
-// Sample only the video, with a crisp alpha mask around the frosted interior.
+// Apply uniform transparency to the combined blur and tint, including the lower corner.
 export function PausedIcon({ paused, target }: { paused: boolean; target: RefObject<ComponentRef<typeof View> | null> }) {
   const { dark } = usePalette();
   if (!paused || !blur || !Mask) return <PlaybackIcon />;
   const { BlurView } = blur;
   return <Mask style={styles.icon} maskElement={
-    <Svg width={72} height={72} viewBox="0 0 72 72"><Path d={triangle} fill={colors.background} /></Svg>
+    <Svg width={72} height={72} viewBox="0 0 72 72">
+      <Path d={triangle} fill={colors.background} fillOpacity={0.64} />
+    </Svg>
   }>
     <BlurView style={StyleSheet.absoluteFill} blurTarget={target} blurMethod="dimezisBlurView"
-      tint={dark ? 'dark' : 'light'} intensity={65} />
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? colors.ink : colors.background, opacity: 0.42 }]} />
+      tint={dark ? 'dark' : 'light'} intensity={55} />
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? colors.ink : colors.background, opacity: 0.28 }]} />
   </Mask>;
 }
 
-// Share the play control's exact dimensions and tint with the reload control.
+// Keep the fallback play icon translucent while preserving reload visibility.
 export function PlaybackIcon({ reload = false }: { reload?: boolean }) {
   const tint = usePalette().dark ? colors.ink : colors.background;
-  return <Svg width={72} height={72} viewBox="0 0 72 72" opacity={0.76}>
+  return <Svg width={72} height={72} viewBox="0 0 72 72">
     {reload ? <Path d="M58 28 A24 24 0 1 0 59 44 M58 12 V28 H42"
-      stroke={tint} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      : <Path d={triangle}
-        fill={tint} />}
+      stroke={tint} strokeOpacity={0.76} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      : <Path d={triangle} fill={tint} fillOpacity={0.48} />}
   </Svg>;
 }
 

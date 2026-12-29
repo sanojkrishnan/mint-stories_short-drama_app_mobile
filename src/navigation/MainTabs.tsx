@@ -3,7 +3,7 @@ import { ResumeCard, ResumeCatalogue } from '../home/ResumeCard';
 import type { HomeData } from '../services/home';
 import { useSeriesOpener } from '../player/useOpenSeries';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useVip } from '../services/VipMembership';
 import { VipCrown } from '../screens/VipPlans';
 import { MintCoin } from '../theme/MintCoin';
@@ -29,7 +29,7 @@ const Tabs = createBottomTabNavigator<Record<TabName, undefined>>();
 
 
 /** Draw each tab with the selected theme color. */
-function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: boolean, surface: string): BottomTabNavigationOptions {
+function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: boolean, surface: string, fontSize: number): BottomTabNavigationOptions {
   const buttonSize = 46;
   const iconSize = 42;
   return {
@@ -37,7 +37,8 @@ function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: bool
     animation: 'fade',
     transitionSpec: { animation: 'timing', config: { duration: 160 } },
     tabBarActiveTintColor: colors.primary,
-    tabBarLabelStyle: { fontWeight: '600', fontSize: 12 },
+    tabBarLabelPosition: 'below-icon',
+    tabBarLabelStyle: { fontWeight: '600', fontSize },
     tabBarStyle: playing ? { display: 'none' } : { elevation: 0, shadowOpacity: 0, borderTopWidth: 1 },
     // Render a line icon for the current route.
     tabBarIcon: ({ color, size, focused }) => route.name === 'Rewards' ? (
@@ -58,6 +59,8 @@ function tabOptions({ route }: TabRoute, vip: boolean | undefined, playing: bool
 /** Mount the five primary destinations with Home selected first. */
 export function MainTabs() {
   const palette = usePalette();
+  const { width } = useWindowDimensions();
+  const fontSize = Math.max(10, Math.min(12, Math.floor(width / 29)));
   const navigation = useNavigationContainerRef<ParamListBase>();
   const [playing, setPlaying] = useState(false);
   const [footerTop, setFooterTop] = useState(0);
@@ -98,12 +101,12 @@ export function MainTabs() {
               <BottomTabBar {...props} />
             </View>
           )}
-          screenOptions={props => tabOptions(props, pass === undefined ? undefined : !!pass, playing, palette.surface)}>
+          screenOptions={props => tabOptions(props, pass === undefined ? undefined : !!pass, playing, palette.surface, fontSize)}>
           <Tabs.Screen name="Home" component={HomeStack} />
           <Tabs.Screen name="ForYou" component={ForYouStack} options={{ title: 'For You', popToTopOnBlur: true }} />
           <Tabs.Screen name="Rewards" component={RewardsScreen} options={{
             title: pass === undefined ? '' : pass ? 'VIP Pass' : 'Rewards',
-            tabBarLabelStyle: { fontSize: 12, fontWeight: '800', color: colors.primary },
+            tabBarLabelStyle: { fontSize, fontWeight: '800', color: colors.primary },
           }} />
           <Tabs.Screen name="Library" component={LibraryStack} />
           <Tabs.Screen name="Profile" component={ProfileScreen} />

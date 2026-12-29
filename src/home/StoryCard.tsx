@@ -79,7 +79,7 @@ function StoryArtwork({ story, index, open, bannerWidth, fillWidth, tileWidth, u
             <Text numberOfLines={1} adjustsFontSizeToFit style={styles.count}>{views.toLocaleString()}</Text>
           </View>
         </View>
-        <Text numberOfLines={2} style={[styles.title, !!bannerWidth && styles.large]}>{story.title}</Text>
+        <Text numberOfLines={2} adjustsFontSizeToFit style={[styles.title, !!bannerWidth && styles.large]}>{story.title}</Text>
       </View>
       {caption && <Text style={styles.label}>{caption}</Text>}
     </Pressable>

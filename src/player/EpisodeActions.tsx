@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showErrorAlert } from '../loading/useErrorAlert';
 import { useErrorAlert } from '../loading/useErrorAlert';
 import { useEffect, useState } from 'react';
@@ -7,23 +8,20 @@ import { setFavorite } from '../services/drama';
 import { startEpisodeSocial, recordEpisodeShare, setEpisodeLike, type SocialState } from '../services/social';
 import { colors } from '../theme/colors';
 import { ActionButtons, type EpisodeAction } from './ActionButtons';
-import { CommentsSheet } from './CommentsSheet';
 
 type Props = {
   started: boolean;
-  banner: boolean;
   thumbnailUrl?: string;
   coverUrl?: string;
   synopsis?: string;
   episodeId: string;
   dramaId: string;
   number: number;
-  commenting: boolean;
-  setCommenting: (open: boolean) => void;
 };
 
 // Keep requests and controls scoped to the mounted episode.
-export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailUrl, episodeId, dramaId, number, commenting, setCommenting }: Props) {
+export function EpisodeActions({ started, coverUrl, synopsis, thumbnailUrl, episodeId, dramaId, number }: Props) {
+  const insets = useSafeAreaInsets();
   const [state, setState] = useState<SocialState>();
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -62,7 +60,6 @@ export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailU
   // Dispatch native sharing or persist the selected action.
   async function performAction(action: EpisodeAction) {
     if (!state || busy[action]) return;
-    if (action === 'comments') return setCommenting(true);
     setBusy(previous => ({ ...previous, [action]: true }));
     try {
       if (action === 'like') updateState(await setEpisodeLike(episodeId, !state.liked));
@@ -86,30 +83,18 @@ export function EpisodeActions({ started, banner, coverUrl, synopsis, thumbnailU
     }
   }
 
-  // Resume according to the player's previous pause state.
-  function closeComments() {
-    setCommenting(false);
-  }
-
-  // Count only successful posts.
-  function addedComment() {
-    if (state) updateState({ commentCount: state.commentCount + 1 });
-  }
-
   return (
-    <View style={banner ? styles.row : styles.rail}>
+    <View style={[styles.rail, { right: insets.right + 6 }]}>
       {failed ? (
         <Pressable accessibilityRole="button" style={styles.button} onPress={retry}>
           <Text style={styles.caption}>Retry</Text>
         </Pressable>
       ) : <ActionButtons state={state} busy={busy} perform={performAction} />}
-      {commenting && <CommentsSheet episodeId={episodeId} close={closeComments} added={addedComment} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { position: 'absolute', bottom: 100, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-around' },
   rail: { position: 'absolute', right: 6, bottom: 40, alignItems: 'center',
     paddingVertical: 6, borderRadius: 28, minWidth: 56 },
   button: { minHeight: 58, minWidth: 56, justifyContent: 'center', alignItems: 'center', gap: 3 },

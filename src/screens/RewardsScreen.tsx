@@ -7,7 +7,7 @@ import { VipPlans } from './VipPlans';
 import { StoreOffers } from './StoreOffers';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useIsFocused, useNavigation, useRoute, type RouteProp, type NavigationProp } from '@react-navigation/native';
-import { ScrollView, Text, View, Pressable, Linking, Share } from 'react-native';
+import { ScrollView, Text, View, Pressable, Linking, Share, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { apiClient } from '../services/apiClient';
@@ -50,6 +50,8 @@ export function RewardsScreen() {
 
 // Keep the wallet mounted while switching tabs.
 function EarnRewards() {
+  const { width } = useWindowDimensions();
+  const padding = width < 350 ? 12 : 20;
   const { update, profile } = useVip();
   const focused = useIsFocused();
   const navigation = useNavigation<NavigationProp<Tabs, 'Rewards'>>();
@@ -58,8 +60,14 @@ function EarnRewards() {
   const [tasksTop, setTasksTop] = useState<number>();
   const { text, surface } = usePalette();
   const [wallet, setWallet] = useState<Wallet>();
-  const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState('refresh');
+  const [purchasing, setPurchasing] = useState(false);
+  const active = useRef(new Set<string>());
+  const latestRead = useRef(0);
+  const exclusiveAction = useRef(false);
+  const [pending, setPending] = useState(new Set<string>());
+  const busy = purchasing || pending.size > 0;
+  const exclusive = purchasing || pending.has('checkin') ||
+    wallet?.tasks.some(task => task.kind === 'ad' && pending.has(task._id));
   const [message, setMessage] = useState('');
   useErrorAlert(message, () => run());
 
@@ -78,10 +86,15 @@ function EarnRewards() {
 
   // Read confirmed task progress for the current viewer.
   async function run(task?: Task | 'checkin') {
-    if (busy) return;
-    setPending(task === 'checkin' ? 'checkin' : task?._id ?? 'refresh');
+    const key = task === 'checkin' ? task : task?._id ?? 'refresh';
+    const requiresExclusiveAccess = task === 'checkin' || task?.kind === 'ad';
+    if (purchasing || exclusiveAction.current || active.current.has(key) ||
+      (requiresExclusiveAccess && active.current.size)) return;
+    exclusiveAction.current = requiresExclusiveAccess;
+    active.current.add(key);
+    setPending(new Set(active.current));
     let recorded = false;
-    setBusy(true);
+    let read = 0;
     setMessage('');
     try {
       if (task === 'checkin') {
@@ -102,13 +115,19 @@ function EarnRewards() {
         await apiClient.post('/rewards/claim', { taskId: task._id, queue: task.queue, opened: true });
       }
       recorded = !!task;
+      read = ++latestRead.current;
       const latest = await getWallet();
-      acceptWallet(latest);
+      if (read === latestRead.current) acceptWallet(latest);
     } catch (error) {
+      if (read && read !== latestRead.current) return;
       if (recorded) return setMessage('Reward recorded. Tap Refresh rewards to update your balance.');
       setMessage(axios.isAxiosError(error) ? error.response?.data?.message || 'Please retry.'
         : error instanceof Error ? error.message : 'Please retry.');
-    } finally { setPending(''); setBusy(false); }
+    } finally {
+      active.current.delete(key);
+      exclusiveAction.current = false;
+      setPending(new Set(active.current));
+    }
   }
 
   // Load once per account. Cooldowns and tab focus do not trigger network calls.
@@ -117,7 +136,7 @@ function EarnRewards() {
   return <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: surface }}>
     <ScreenHeader title="Rewards" balance={profile?.coins ?? null} />
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled"
-    contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 16 }}>
+    contentContainerStyle={{ padding, paddingTop: 16, gap: 16 }}>
     {wallet && <>
       <Pressable accessibilityRole="button" accessibilityHint="Scroll to Earn Mint Coins"
         onPress={() => scroll.current?.scrollTo({ y: tasksTop ?? 0, animated: true })}
@@ -129,7 +148,7 @@ function EarnRewards() {
             fontSize: 26, fontWeight: '800' }}>{mintAmount(profile?.coins ?? wallet.coins)}</Text>
         </View>
         <Text style={{ color: colors.background }}>
-          First {wallet.freeEpisodes} episodes free per series, then {mintAmount(wallet.price)} or ads
+          Up to {wallet.freeEpisodes} free episodes per series, then {mintAmount(wallet.price)} or ads
         </Text>
       </Pressable>
       {wallet.checkin?.coins.length === 7 && <View style={{ gap: 10 }}>
@@ -140,7 +159,7 @@ function EarnRewards() {
             const done = index + 1 < wallet.checkin.day || (current && wallet.checkin.claimed);
             return <View key={index} style={{ flex: 1, alignItems: 'center', paddingVertical: 10,
               backgroundColor: colors.primary + (current ? '35' : '12'), borderRadius: 10, gap: 5 }}>
-              <Text style={{ color: text, fontSize: 12 }}>Day {index + 1}</Text>
+              <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: text, fontSize: 12 }}>Day {index + 1}</Text>
               <MintCoin size={22} />
               <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: text, fontWeight: '700' }}>
                 {done ? 'Done' : '+' + coins}
@@ -149,10 +168,10 @@ function EarnRewards() {
           })}
         </View>
         <RewardButton title={wallet.checkin.claimed ? 'Checked in today' : (wallet.vipUntil ? 'Check in for ' : 'Watch 1 ad to check in for ') +
-          mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])} disabled={wallet.checkin.claimed} pending={pending === 'checkin'} locked={busy}
+          mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])} disabled={wallet.checkin.claimed} pending={pending.has('checkin')} locked={busy}
           onPress={() => run('checkin')} />
       </View>}
-      <SectionBoundary label="store offers"><StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setBusy} confirmed={setWallet} /></SectionBoundary>
+      <SectionBoundary label="store offers"><StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setPurchasing} confirmed={setWallet} /></SectionBoundary>
       <Text onLayout={event => setTasksTop(event.nativeEvent.layout.y)}
         style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>
       {wallet.waits?.map(wait => <Text key={wait.queue} style={{ color: text }}>
@@ -160,12 +179,15 @@ function EarnRewards() {
           wait.count >= wait.limit ? 'Daily limit reached' : 'Next link'} at {new Date(wait.available).toLocaleTimeString()}
       </Text>)}
       {!!wallet.waits?.length && <Text style={{ color: text }}>Tap Refresh rewards after the wait to see new tasks.</Text>}
-      {wallet.tasks.map(task => <SectionBoundary key={task._id} label="this task"><TaskCard key={task._id} task={task} pending={pending === task._id} busy={busy} submit={() => run(task)} /></SectionBoundary>)}
+      {wallet.tasks.map(task => <SectionBoundary key={task._id} label="this task">
+        <TaskCard task={task} pending={pending.has(task._id)}
+          busy={!!exclusive || pending.has(task._id) || (task.kind === 'ad' && busy)} submit={() => run(task)} />
+      </SectionBoundary>)}
       {!wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
     </>}
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
-    <RewardButton title="Refresh rewards" secondary pending={pending === 'refresh'}
-      locked={busy} onPress={() => run()} />
+    <RewardButton title="Refresh rewards" secondary pending={pending.has('refresh')}
+      locked={exclusive || pending.has('refresh')} onPress={() => run()} />
     <GooglePlayRating />
     </ScrollView>
     {busy && !wallet && <MintCoinLoader overlay />}

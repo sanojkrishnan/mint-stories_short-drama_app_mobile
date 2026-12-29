@@ -42,7 +42,6 @@ function FocusedPlayer({ route, navigation }: PlayerProps | ForYouProps) {
   const [speed, setSpeed] = useState(1);
   const [store, setStore] = useState<'vip' | 'coins'>();
   const [vipExpiry, setVipExpiry] = useState('');
-  const [commenting, setCommenting] = useState(false);
   const [qualityControl, setQualityControl] = useState<QualityControl>();
   const series = route.name === 'Player' ? route.params : undefined;
 
@@ -55,7 +54,7 @@ function FocusedPlayer({ route, navigation }: PlayerProps | ForYouProps) {
     return <EpisodePlayer speed={speed} setSpeed={setSpeed} final={episode.episodeNumber === series?.total}
       publish={options.publish} introTitle={introduce && episode.episodeNumber === 1 ? series?.seriesTitle : undefined}
       key={episode._id} automatic={automatic} episode={episode} dramaId={dramaId} onStarted={() => { setIntroduce(false); onStarted?.(); }}
-      commenting={commenting} setCommenting={setCommenting} setQualityControl={setQualityControl}
+      setQualityControl={setQualityControl}
       coverUrl={opener?.coverUrl ?? series?.coverUrl} synopsis={opener?.synopsis ?? series?.synopsis} openEpisodes={openEpisodes}
       initialPosition={episode.episodeNumber === series?.episodeNumber ? series.positionSeconds : 0}
       vipExpiry={vipExpiry} next={next} suspended={suspended || !!store} />;
@@ -67,9 +66,9 @@ function FocusedPlayer({ route, navigation }: PlayerProps | ForYouProps) {
         <OfferDrawerHost>
           <StatusBar barStyle="light-content" />
           {series ? <EpisodePager featuredCoverUrl={series.featuredCoverUrl} eligible={series.eligible} requiresUnlock={series.requiresUnlock} coverUrl={series.coverUrl} title={series.seriesTitle}
-            commenting={commenting} dramaId={series.dramaId} back={navigation.goBack} episodes={series.episodes}
+            dramaId={series.dramaId} back={navigation.goBack} episodes={series.episodes}
             total={series.total} initialNumber={series.episodeNumber} renderPlayer={renderPlayer} />
-            : <ForYouPager commenting={commenting} renderPlayer={renderPlayer} />}
+            : <ForYouPager renderPlayer={renderPlayer} />}
           {pass === null && <Animated.View style={{ position: 'absolute', top: insets.top,
             right: insets.right + 6, transform: [{ translateX: vipOffset }] }}>
             <Pressable accessibilityRole="button" accessibilityLabel="View VIP passes"

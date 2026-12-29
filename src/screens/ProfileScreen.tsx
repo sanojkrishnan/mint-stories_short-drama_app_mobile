@@ -132,8 +132,8 @@ export function ProfileScreen() {
         </Text>
         {pass && <View style={{ position: 'absolute', top: -3, right: -4 }}><VipCrown /></View>}
         </View>
-        <Text style={{ color: text, fontSize: 22, fontWeight: '800' }}>{profile.type === 'guest' ? 'Guest' : profile.displayName || 'Member'}</Text>
-        <Text style={{ color: text }}>{profile.type === 'guest' ? 'Guest ID ' + profile.id : profile.email || profile.phone}</Text>
+        <Text style={{ color: text, textAlign: 'center', fontSize: 22, fontWeight: '800' }}>{profile.type === 'guest' ? 'Guest' : profile.displayName || 'Member'}</Text>
+        <Text selectable style={{ color: text, textAlign: 'center' }}>{profile.type === 'guest' ? 'Guest ID ' + profile.id : profile.email || profile.phone}</Text>
       </View>}
       {pass === null && profile && !challenge && <SectionBoundary label="account shortcuts"><ProfileShortcuts /></SectionBoundary>}
       {profile?.type === 'registered' && <PasswordPanel account={profile} onSuccess={refresh} />}
@@ -150,7 +150,7 @@ export function ProfileScreen() {
             {!passwordMode && <View style={{ gap: 8 }}>
               <Text style={label}>Display name</Text>
               <TextInput style={field} maxLength={80} autoCapitalize="words" autoComplete="name"
-                placeholder="Your name on comments" placeholderTextColor={text + '80'} value={name} onChangeText={setName} />
+                placeholder="Display name" placeholderTextColor={text + '80'} value={name} onChangeText={setName} />
             </View>}
             <View style={{ gap: 8 }}>
               <Text style={label}>{phoneMode ? 'Phone number' : 'Email address'}</Text>

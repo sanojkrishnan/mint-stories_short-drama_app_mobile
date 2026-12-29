@@ -1,5 +1,5 @@
 import { PageDots } from '../theme/PageDots';
-import { Spinner } from '../loading/Spinner';
+import { StorySkeleton, StorySkeletonRows } from '../loading/HomeSkeleton';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useNavigation } from '@react-navigation/native';
 import { storyPages } from './storyPages';
@@ -9,7 +9,6 @@ import { getHomeRow } from '../services/homeRows';
 import { Animated, AppState, Pressable, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import type { Story } from '../services/home';
-import { colors } from '../theme/colors';
 import { StoryCard } from './StoryCard';
 
 type Props = { rowId?: string; stories: Story[]; open: (story: Story) => void; title?: string };
@@ -43,8 +42,9 @@ export function StoryStrip({ stories, title, open, rowId }: Props) {
   const columns = 3;
   const capacity = title ? columns * 4 : 1;
   const pages = useMemo(() => storyPages(items, capacity), [items, capacity]);
-  const pageWidth = measuredWidth - 32;
+  const pageWidth = Math.max(16, measuredWidth - 32);
   const interval = pageWidth + 8;
+  const previousInterval = useRef(interval);
   const tileWidth = (pageWidth - (columns - 1) * 6) / columns;
 
   // Advance only the featured strip while the viewer is on Home.
@@ -59,9 +59,9 @@ export function StoryStrip({ stories, title, open, rowId }: Props) {
     return () => clearInterval(timer);
   }, [navigation, dragging, title, items.length, interval, page]);
 
-  /** Track the visible banner after a swipe settles. */
+  /** Remember the current grid or banner when the viewport changes. */
   function updatePage(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    setPage(Math.min(items.length - 1, Math.max(0, Math.round(event.nativeEvent.contentOffset.x / interval))));
+    setPage(Math.min(pages.length - 1, Math.max(0, Math.round(event.nativeEvent.contentOffset.x / interval))));
   }
 
   /** Render just the cards near the visible horizontal viewport. */
@@ -72,6 +72,9 @@ export function StoryStrip({ stories, title, open, rowId }: Props) {
         <StoryCard key={story._id} story={story} index={index * capacity + position}
           open={open} tileWidth={tileWidth} />
       ))}
+      {row.phase === 'loading' && index === pages.length - 1 &&
+        Array.from({ length: capacity - item.length }, (_, slot) =>
+          <StorySkeleton key={'loading-' + slot} width={tileWidth} />)}
     </View>;
   }
 
@@ -91,13 +94,21 @@ export function StoryStrip({ stories, title, open, rowId }: Props) {
             scrolled.current = false;
             row.loadMore();
           }} onEndReachedThreshold={0.6}
-          ListFooterComponent={row.phase === 'loading' ? <Spinner color={colors.primary} /> :
+          ListFooterComponent={row.phase === 'loading' ?
+            <View style={{ width: pageWidth }}>
+              {title ? <StorySkeletonRows rows={4} /> : <StorySkeleton featured />}
+            </View> :
             row.phase === 'failed' ? <Pressable accessibilityRole="button" onPress={row.retry}>
               <Text style={styles.empty}>Retry</Text>
             </Pressable> : undefined}
           keyExtractor={storyKey} renderItem={renderStory} contentContainerStyle={styles.strip}
           snapToInterval={interval} disableIntervalMomentum={!!title} decelerationRate="fast"
-          onMomentumScrollEnd={title ? undefined : updatePage} />
+          onContentSizeChange={() => {
+            if (previousInterval.current === interval) return;
+            previousInterval.current = interval;
+            list.current?.scrollToOffset({ offset: Math.max(0, page) * interval, animated: false });
+          }}
+          onMomentumScrollEnd={updatePage} />
       ) : <Text style={styles.empty}>No titles here yet.</Text>}
       {!title && items.length > 1 && (
         <View style={styles.track}>

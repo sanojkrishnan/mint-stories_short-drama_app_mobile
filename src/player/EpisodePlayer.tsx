@@ -27,8 +27,6 @@ type EpisodeProps = {
   introTitle?: string;
   automatic: boolean;
   onStarted?: () => void;
-  commenting: boolean;
-  setCommenting: (open: boolean) => void;
   dramaId: string;
   episode: Episode;
   setQualityControl: (control?: QualityControl) => void;
@@ -41,7 +39,7 @@ type EpisodeProps = {
 };
 
 // Keep the playback ID and measured progress across retries.
-export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, introTitle, automatic, onStarted, commenting, setCommenting, episode, dramaId, initialPosition, next, suspended,
+export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, introTitle, automatic, onStarted, episode, dramaId, initialPosition, next, suspended,
   coverUrl, synopsis, openEpisodes, setQualityControl }: EpisodeProps) {
   const { timer } = usePlayerControls();
   const { update, adjustCoins } = useVip();
@@ -71,7 +69,6 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
 
   const episodeId = episode._id;
   const continuation = useNextSeries(dramaId, final && rendered, publish);
-  const [banner, setBanner] = useState(false);
   const [choosingQuality, setChoosingQuality] = useState(false);
   const wantsPlayback = useRef(true);
   // Create a single tracker for the active episode.
@@ -139,7 +136,6 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
 
   // Replace the failed native player and request a newly signed playlist.
   function retry() {
-    setBanner(false);
     setRendered(false);
     setSource(undefined);
     setFailure('');
@@ -185,7 +181,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
     {source && <EpisodeTransition ready={rendered}><VideoSurface rendered={rendered} speed={speed} onFirstFrame={revealVideo} synopsis={synopsis}
       title={episode.title?.trim() || 'Episode ' + episode.episodeNumber}
       source={source} session={{ progress, dramaId, episodeNumber, thumbnailUrl: episode.thumbnailUrl, playbackId: source.playbackId }} onError={showPlaybackError}
-      next={final ? continuation.continueSeries : next} replay={replay} setBanner={setBanner} wantsPlayback={wantsPlayback} suspended={suspended || commenting || choosingQuality} /></EpisodeTransition>}
+      next={final ? continuation.continueSeries : next} replay={replay} wantsPlayback={wantsPlayback} suspended={suspended || choosingQuality} /></EpisodeTransition>}
     {!rendered && <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Show controls" onPress={timer.reveal}>
       <VideoLoader />
     </Pressable>}
@@ -195,8 +191,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
       style={[styles.label, styles.debit]}>{'-' + spent + ' coins'}</Text>}
     {!!continuation.message && <Text pointerEvents="none" style={[styles.label, { position: 'absolute',
       top: '30%', left: 24, right: 64 }]}>{continuation.message}</Text>}
-    <ControlLayer><EpisodeActions started={rendered} coverUrl={coverUrl} synopsis={synopsis} banner={banner} thumbnailUrl={episode.thumbnailUrl} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber}
-      commenting={commenting} setCommenting={setCommenting} /></ControlLayer>
+    <ControlLayer><EpisodeActions started={rendered} coverUrl={coverUrl} synopsis={synopsis} thumbnailUrl={episode.thumbnailUrl} episodeId={episodeId} dramaId={dramaId} number={episode.episodeNumber} /></ControlLayer>
   </>;
 }
 

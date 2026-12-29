@@ -3,7 +3,6 @@ import { apiClient, type ApiResponse } from './apiClient';
 
 export type Playback = {
   url: string;
-  allowBanner: boolean;
   vipUntil?: string | null;
   vipStartedAt?: string | null;
   expiresAt: string;

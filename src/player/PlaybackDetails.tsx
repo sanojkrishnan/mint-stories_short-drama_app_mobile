@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors } from '../theme/colors';
@@ -7,11 +8,13 @@ type Props = { title: string; synopsis?: string };
 
 // Size the shade from the synopsis alone and leave the title above it.
 export function PlaybackDetails({ title, synopsis }: Props) {
+  const insets = useSafeAreaInsets();
+  const copy = { paddingLeft: insets.left + 18, paddingRight: insets.right + 82 };
   const { opacity } = usePlayerControls();
   const translateY = opacity.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
   return (
     <View pointerEvents="none" style={styles.footer}>
-      <Animated.Text numberOfLines={1} style={[styles.copy, styles.title,
+      <Animated.Text numberOfLines={1} style={[copy, styles.title,
         { marginBottom: synopsis ? 0 : 17, transform: [{ translateY }] }]}>{title}</Animated.Text>
       {!!synopsis && (
         <View style={styles.description}>
@@ -27,7 +30,7 @@ export function PlaybackDetails({ title, synopsis }: Props) {
               <Rect width="100%" height="100%" fill="url(#descriptionShade)" />
             </Svg>
           </View>
-          <Animated.Text numberOfLines={2} style={[styles.copy, styles.synopsis,
+          <Animated.Text numberOfLines={2} style={[copy, styles.synopsis,
             { transform: [{ translateY }] }]}>{synopsis}</Animated.Text>
         </View>
       )}
@@ -37,7 +40,6 @@ export function PlaybackDetails({ title, synopsis }: Props) {
 
 const styles = StyleSheet.create({
   footer: { position: 'absolute', left: 0, right: 0, bottom: 3 },
-  copy: { paddingLeft: 18, paddingRight: 82 },
   description: { paddingTop: 9, paddingBottom: 25 },
   title: { fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.35,
     color: colors.background, textShadowColor: colors.playerBlack, textShadowRadius: 5,

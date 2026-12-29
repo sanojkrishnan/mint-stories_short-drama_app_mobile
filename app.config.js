@@ -3,7 +3,11 @@ module.exports = function configure({ config }) {
   const plugins = [...config.plugins, 'expo-notifications', ['expo-video', { supportsPictureInPicture: true }]];
   const androidAppId = process.env.ADMOB_ANDROID_APP_ID?.trim();
   const iosAppId = process.env.ADMOB_IOS_APP_ID?.trim();
-  if (androidAppId || iosAppId) plugins.push(['react-native-google-mobile-ads', { androidAppId, iosAppId }]);
+  if (androidAppId || iosAppId) {
+    const skAdNetworkItems = (process.env.META_SKADNETWORK_IDS || '').split(',').map(id => id.trim()).filter(Boolean);
+    plugins.push(['react-native-google-mobile-ads', { androidAppId, iosAppId, delayAppMeasurementInit: true }]);
+    plugins.push(['@react-native-google-mobile-ads/facebook', { skAdNetworkItems }]);
+  }
 
   const client = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
   const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME?.trim() || client?.split('.').reverse().join('.');

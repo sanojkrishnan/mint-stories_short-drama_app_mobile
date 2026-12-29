@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { FlatList, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
 // Align the saved page after navigation and the playback bar resize the viewport.
-export function usePagerLayout<Item>(index: number, commenting: boolean) {
+export function usePagerLayout<Item>(index: number) {
   const list = useRef<FlatList<Item>>(null);
   const [height, setHeight] = useState(0);
   const anchored = useRef(false);
@@ -18,7 +18,7 @@ export function usePagerLayout<Item>(index: number, commenting: boolean) {
   // Never scroll against the previous page height during the layout callback.
   function measure(event: LayoutChangeEvent) {
     const size = event.nativeEvent.layout.height;
-    if (!commenting && size > 0 && size !== height) setHeight(size);
+    if (size > 0 && size !== height) setHeight(size);
   }
 
   // Retry after native content layout if the first offset was clamped to the old list size.

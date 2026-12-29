@@ -5,7 +5,7 @@ import { MintCoin } from '../theme/MintCoin';
 import Svg, { Path } from 'react-native-svg';
 import { Spinner } from '../loading/Spinner';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setSeriesQuality, type Playback } from '../services/playback';
 import { colors } from '../theme/colors';
@@ -19,24 +19,26 @@ const playbackBarHeight = 64;
 // Keep the controls at a stable height above the bottom safe area.
 export function PlaybackBar({ speed, control, buyCoins, guest }: { guest: boolean; speed: number; control?: QualityControl; buyCoins?: () => void }) {
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = (width - insets.left - insets.right) / fontScale < 350;
   const quality = control?.quality === 'auto' ? 'Auto' : control?.quality;
   return (
     <View style={{ paddingBottom: insets.bottom, paddingLeft: insets.left + 4, paddingRight: insets.right + 8, flexDirection: 'row',
       alignItems: 'center', backgroundColor: colors.playerBlack }}>
       <Pressable accessibilityRole="button" disabled={!control} style={styles.trigger}
-        onPress={() => control?.open('speed')}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>Speed  {speed}×</Text>
+        accessibilityLabel={'Playback speed ' + speed + 'x'} onPress={() => control?.open('speed')}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>{compact ? '' : 'Speed  '}{speed}×</Text>
       </Pressable>
       <View style={{ width: 1, height: 16, backgroundColor: colors.ink }} />
       <Pressable accessibilityRole="button" disabled={!control} style={styles.trigger}
-        onPress={() => control?.open('quality')}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>Quality  {quality ?? '—'}</Text>
+        accessibilityLabel={'Video quality ' + (quality ?? 'unavailable')} onPress={() => control?.open('quality')}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>{compact ? '' : 'Quality  '}{quality ?? '—'}</Text>
       </Pressable>
       {buyCoins && <Pressable accessibilityRole="button" accessibilityLabel="Buy Mint Coins" disabled={!control && !guest} onPress={buyCoins}
         style={{ marginLeft: 'auto', minHeight: playbackBarHeight, justifyContent: 'center' }}>
         <GoldPill>
           <MintCoin size={19} />
-          <Text style={{ color: colors.ink, fontWeight: '800', fontSize: 13 }}>Buy Coins</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.ink, fontWeight: '800', fontSize: 13, maxWidth: 88 }}>Buy Coins</Text>
         </GoldPill>
       </Pressable>}
     </View>
@@ -175,7 +177,7 @@ export function QualityMenu({ speed, setSpeed, episodeId, source, visible, setVi
 }
 
 const styles = StyleSheet.create({
-  trigger: { minHeight: playbackBarHeight, paddingHorizontal: 9, flexShrink: 1, justifyContent: 'center' },
+  trigger: { minWidth: 44, minHeight: playbackBarHeight, paddingHorizontal: 9, flexShrink: 1, justifyContent: 'center' },
   value: { color: colors.background, fontSize: 14, fontWeight: '600' },
   backdrop: { flex: 1 },
   panel: { maxHeight: '80%', padding: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, gap: 10 },
@@ -184,7 +186,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, borderRadius: 14, gap: 10 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 'auto',
     backgroundColor: colors.coinGold, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
-  heading: { fontSize: 20, fontWeight: '800' },
-  label: { fontSize: 16, fontWeight: '600' },
+  heading: { flexShrink: 1, fontSize: 20, fontWeight: '800' },
+  label: { flexShrink: 1, fontSize: 16, fontWeight: '600' },
   check: { color: colors.primary, fontSize: 22, fontWeight: '800' },
 });

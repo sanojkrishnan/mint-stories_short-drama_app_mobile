@@ -106,14 +106,14 @@ export function HomeScreen({ navigation }: HomeProps) {
         {!data && loading && <HomeSkeleton />}
         {failed && <HomeNotice message="Couldn’t load stories. Check your connection." retry={reload} />}
         {!!data?.banners.length && <SectionBoundary label="Featured" key={revision}><StoryStrip key={'featured-' + revision} rowId="featured" stories={data.banners} open={openDrama} /></SectionBoundary>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Search series" style={styles.search}
+        {data && <Pressable accessibilityRole="button" accessibilityLabel="Search series" style={styles.search}
           onPress={() => navigation.navigate('Search')}>
           <Svg width={21} height={21} viewBox="0 0 24 24">
             <Path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"
               fill="none" stroke={palette.text} strokeWidth={2} strokeLinecap="round" />
           </Svg>
           <Text style={styles.placeholder}>Search series</Text>
-        </Pressable>
+        </Pressable>}
         {hasCatalogue && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {data.channels.map(renderChip)}

@@ -1,6 +1,6 @@
 import { StoryPlaceholder } from '../loading/StoryPlaceholder';
 import { useErrorAlert } from '../loading/useErrorAlert';
-import { Spinner } from '../loading/Spinner';
+import { StorySkeletonRows } from '../loading/HomeSkeleton';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -125,7 +125,9 @@ export function StoryGrid({ load, open, empty, onRefresh, renderAction }: Props)
       );
     }
     if (phase === 'loading' || phase === 'more') {
-      return <Spinner style={styles.notice} color={colors.primary} accessibilityLabel="Loading stories" />;
+      return <View style={{ paddingHorizontal: 3, paddingVertical: 6 }}>
+        <StorySkeletonRows rows={phase === 'loading' ? 4 : 1} />
+      </View>;
     }
     if (phase === 'idle' && nextPage.current) {
       return (

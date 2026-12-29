@@ -16,7 +16,7 @@ type HomeRoutes = {
   Saved: undefined;
   Search: undefined;
   Drama: { dramaId: string };
-  Player: { eligible: number[]; requiresUnlock: number[]; continued?: boolean; swipedToSeries?: boolean; seriesTitle?: string; featuredCoverUrl?: string; coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
+  Player: { eligible: number[]; requiresUnlock: number[]; continued?: boolean; swipedToSeries?: boolean; pickerSlide?: boolean; seriesTitle?: string; featuredCoverUrl?: string; coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
 };
 
 export type HomeProps = NativeStackScreenProps<HomeRoutes, 'Catalogue'>;
@@ -64,7 +64,8 @@ function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
       <Stack.Screen name="Player" component={PlayerScreen} options={({ route }) => ({
         headerShown: false,
         // The pager has already moved a full screen for a manual swipe.
-        animation: route.params.swipedToSeries ? 'none' : route.params.continued ? 'slide_from_bottom' : 'fade',
+        animation: route.params.swipedToSeries || route.params.pickerSlide === false ? 'none'
+          : route.params.continued || route.params.pickerSlide ? 'slide_from_bottom' : 'fade',
         animationTypeForReplace: 'push',
       })} />
     </Stack.Navigator>

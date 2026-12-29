@@ -92,7 +92,7 @@ function EpisodeList({ detail, play }: { detail: DramaDetail; play: (episode: Ep
   // Render the selected episode and its access state.
   function renderEpisode({ item }: { item: Episode }) {
     const locked = !detail.eligible.includes(item.episodeNumber);
-    const pending = detail.requiresUnlock.includes(item.episodeNumber);
+    const pending = !locked && detail.requiresUnlock.includes(item.episodeNumber);
     const selected = detail.current?._id === item._id;
     // Open the chosen episode.
     function choose() {
@@ -101,8 +101,8 @@ function EpisodeList({ detail, play }: { detail: DramaDetail; play: (episode: Ep
     return (
       <Pressable accessibilityRole="button" disabled={locked} accessibilityState={{ selected, disabled: locked }} onPress={choose}
         accessibilityLabel={'Episode ' + item.episodeNumber + (locked ? ', locked' : pending ? ', coins or ad required' : '')}
-        style={[styles.tile, locked && styles.locked, selected && styles.selected, pending && styles.pendingTile]}>
-        <Text style={[styles.number, selected && styles.light, pending && styles.pendingNumber]}>{item.episodeNumber}</Text>
+        style={[styles.tile, locked && styles.locked, pending ? styles.pendingTile : selected && styles.selected]}>
+        <Text style={[styles.number, pending ? styles.pendingNumber : selected && styles.light]}>{item.episodeNumber}</Text>
         {locked && <Text style={styles.lockLabel}>Locked</Text>}
       </Pressable>
     );
@@ -148,8 +148,9 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
   tile: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3,
     flex: 1, maxWidth: '24%', minHeight: 48, padding: 6, borderWidth: 1, borderColor: colors.primary, borderRadius: 12 },
   locked: { opacity: 0.55, flexDirection: 'column', borderColor: palette.text },
-  pendingTile: { borderColor: palette.unavailable, backgroundColor: palette.unavailable + '10' },
-  pendingNumber: { color: palette.unavailable },
+  pendingTile: { borderColor: palette.unavailable, borderWidth: palette.dark ? 1 : 2,
+    backgroundColor: palette.unavailable + (palette.dark ? '10' : '30') },
+  pendingNumber: { color: palette.unavailable, fontWeight: palette.dark ? '700' : '800' },
   lockLabel: { color: palette.text, fontSize: 11 },
   selected: { backgroundColor: colors.primary },
   number: { color: palette.text, fontSize: 16, fontWeight: '600' },

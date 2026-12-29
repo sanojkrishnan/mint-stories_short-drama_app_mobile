@@ -56,7 +56,7 @@ export function PlayerVip({ coinsOnly = false, close, activate, onProfile }: Pro
       <ScrollView style={{ flexGrow: 0, maxHeight: '85%', marginHorizontal: 16, borderRadius: 22,
         backgroundColor: surface }} contentContainerStyle={{ padding: 12, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: goldText, fontSize: 22, fontWeight: '900' }}>{coinsOnly ? 'Mint Coins' : 'VIP access'}</Text>
+          <Text style={{ color: goldText, flexShrink: 1, fontSize: 22, fontWeight: '900' }}>{coinsOnly ? 'Mint Coins' : 'VIP access'}</Text>
           <Pressable accessibilityRole="button" disabled={busy} onPress={dismiss} style={{ padding: 14 }}>
             <Text style={{ color: goldDetail }}>Close</Text>
           </Pressable>

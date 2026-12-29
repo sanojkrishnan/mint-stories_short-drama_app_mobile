@@ -5,7 +5,7 @@ import { EpisodeGridPager } from './EpisodeGridPager';
 import { createThemeStyles } from '../theme/ThemeProvider';
 import { useEffect, useRef } from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Episode } from '../services/drama';
 import { colors } from '../theme/colors';
@@ -21,7 +21,7 @@ type Props = {
   episodes: Episode[];
   current: number;
   setVisible: (visible: boolean) => void;
-  selectEpisode: (number: number) => void;
+  selectEpisode: (number: number, animate: boolean) => void;
 };
 
 // Open an episode grid over the paused player.
@@ -30,10 +30,12 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
   const insets = useSafeAreaInsets();
 
   const closing = useRef(false);
+  const reduced = useRef(false);
   const entrance = useRef(new Animated.Value(0)).current;
 
   // Move only the sheet while keeping the paused video stationary.
   useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => { reduced.current = value; });
     const motion = Animated.timing(entrance, {
       toValue: 1, duration: 230, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true,
     });
@@ -41,15 +43,22 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
     return () => motion.stop();
   }, [entrance]);
 
-  // Return to the same episode.
-  function close() {
+  // Finish dismissing the sheet before starting a single episode transition.
+  function dismiss(number?: number) {
     if (closing.current) return;
     closing.current = true;
     Animated.timing(entrance, {
-      toValue: 0, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: true,
+      toValue: 0, duration: reduced.current ? 0 : 130, easing: Easing.in(Easing.quad), useNativeDriver: true,
     }).start(({ finished }) => {
-      if (finished) setVisible(false);
+      if (!finished) return;
+      if (number === undefined || number === current) setVisible(false);
+      else selectEpisode(number, !reduced.current);
     });
+  }
+
+  // Keep native press events separate from episode numbers.
+  function close() {
+    dismiss();
   }
 
   // Mark unavailable and locked episodes before selection.
@@ -61,15 +70,14 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
 
     // Select this episode and close the sheet.
     function choose() {
-      if (!closing.current) selectEpisode(number);
+      if (!state) dismiss(number);
     }
 
     return (
       <Pressable key={number} accessibilityRole="button" disabled={!!state} accessibilityState={{ selected, disabled: !!state }}
         accessibilityLabel={'Episode ' + number + (pending ? ', coins or ad required' : state ? ', ' + state : '')}
-        onPress={choose} style={({ pressed }) => [styles.tile, !!state && styles.disabled, selected && styles.selected,
-          pending && styles.pendingTile, pressed && styles.pressed]}>
-        <Text style={[styles.text, selected && styles.light, pending && styles.pendingNumber]}>{number}</Text>
+        onPress={choose} style={({ pressed }) => [styles.tile, !!state && styles.disabled, pending ? styles.pendingTile : selected && styles.selected, pressed && styles.pressed]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.text, pending ? styles.pendingNumber : selected && styles.light]}>{number}</Text>
         {!!state && <Svg width={12} height={14} viewBox="0 0 12 14">
           <Rect x={1} y={6} width={10} height={7} rx={2} fill={styles.text.color} />
           <Path d="M3 6V4a3 3 0 0 1 6 0v2" stroke={styles.text.color} strokeWidth={1.6} fill="none" />
@@ -108,8 +116,9 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
   disabled: { opacity: 0.4 },
-  pendingTile: { borderColor: palette.unavailable, backgroundColor: palette.unavailable + '10' },
-  pendingNumber: { color: palette.unavailable },
+  pendingTile: { borderColor: palette.unavailable, borderWidth: palette.dark ? 1 : 2,
+    backgroundColor: palette.unavailable + (palette.dark ? '10' : '30') },
+  pendingNumber: { color: palette.unavailable, fontWeight: palette.dark ? '700' : '800' },
   backdrop: { flex: 1, backgroundColor: 'transparent' },
   sheet: { height: '82%', backgroundColor: palette.surface, overflow: 'hidden',
     borderTopLeftRadius: 26, borderTopRightRadius: 26 },
@@ -123,6 +132,6 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
     justifyContent: 'center', backgroundColor: palette.text + '0E', borderWidth: 1, borderColor: 'transparent' },
   selected: { backgroundColor: colors.primary },
   pressed: { opacity: 0.65 },
-  text: { color: palette.text, fontWeight: '700' },
+  text: { flexShrink: 1, color: palette.text, fontWeight: '700' },
   light: { color: colors.background },
 }));

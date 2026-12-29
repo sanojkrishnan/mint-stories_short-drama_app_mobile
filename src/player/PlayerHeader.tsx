@@ -16,7 +16,7 @@ export function PlayerHeader({ title, current, back, openDetails }: Props) {
   const { pass } = useVip();
 
   return (
-    <View pointerEvents="box-none" style={[styles.header, { top: insets.top + 4, right: insets.right + 6 }]}>
+    <View pointerEvents="box-none" style={[styles.header, { top: insets.top + 4, left: insets.left + 4, right: insets.right + 6 }]}>
       <Pressable accessibilityLabel="Back" accessibilityRole="button" onPress={back} style={styles.button}>
         <Text style={[styles.label, styles.chevron]}>{'\u2039'}</Text>
       </Pressable>
