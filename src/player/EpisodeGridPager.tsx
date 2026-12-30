@@ -1,4 +1,5 @@
 import { PageDots } from '../theme/PageDots';
+import { episodeColumns, episodeGridLayout } from './episodeGridLayout';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Spinner } from '../loading/Spinner';
@@ -12,7 +13,7 @@ type Props = {
   episodes: Episode[];
   current: number;
   total: number;
-  renderTile: (number: number, ready: boolean) => ReactNode;
+  renderTile: (number: number, ready: boolean, width: number) => ReactNode;
 };
 
 const visibility = { itemVisiblePercentThreshold: 95, minimumViewTime: 60 };
@@ -67,17 +68,19 @@ export function EpisodeGridPager({ dramaId, episodes, current, total, renderTile
 
   // Keep five equal columns and center the last partial row.
   function renderPage({ item }: { item: number }) {
+    const { inset, gap, tileWidth } = episodeGridLayout(width);
     const entries = blocks.get(item);
     const rows = [];
     const end = Math.min(total, item + windowSize - 1);
-    for (let start = item; start <= end; start += 5) {
+    for (let start = item; start <= end; start += episodeColumns) {
       const tiles = [];
-      for (let number = start; number < start + 5 && number <= end; number++) {
-        tiles.push(renderTile(number, !!entries?.some(episode => episode.episodeNumber === number)));
+      for (let number = start; number < start + episodeColumns && number <= end; number++) {
+        tiles.push(renderTile(number, !!entries?.some(episode => episode.episodeNumber === number), tileWidth));
       }
-      rows.push(<View key={start} style={styles.row}>{tiles}</View>);
+      rows.push(<View key={start} style={[styles.row, { columnGap: gap }]}>{tiles}</View>);
     }
-    return <View style={[styles.page, { width, minHeight: Math.ceil(Math.min(total, windowSize) / 5) * 55 - 9 }]}>
+    return <View style={{ width, paddingHorizontal: inset, gap: 9,
+      minHeight: Math.ceil(Math.min(total, windowSize) / episodeColumns) * 55 - 9 }}>
       {entries ? rows : failed && item === first
         ? <Pressable accessibilityRole="button" style={styles.notice} onPress={retry}>
             <Text style={{ color: text }}>Could not load episodes. Tap to retry.</Text>
@@ -86,7 +89,7 @@ export function EpisodeGridPager({ dramaId, episodes, current, total, renderTile
     </View>;
   }
 
-  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} onTouchStart={stopHint}>
+  return <View style={{ width: '100%' }} onLayout={event => setWidth(event.nativeEvent.layout.width)} onTouchStart={stopHint}>
     {pages.length > 1 && <View style={styles.indicator}>
       <Text accessibilityLiveRegion="polite" style={{ color: text, fontWeight: '600' }}>
         {first}{'\u2013'}{last} of {total}
@@ -106,7 +109,6 @@ export function EpisodeGridPager({ dramaId, episodes, current, total, renderTile
 
 const styles = StyleSheet.create({
   indicator: { marginHorizontal: 18, marginBottom: 14, flexDirection: 'row', justifyContent: 'space-between' },
-  page: { paddingHorizontal: 18, gap: 9 },
-  row: { flexDirection: 'row', justifyContent: 'center', columnGap: '2.5%' },
+  row: { flexDirection: 'row', justifyContent: 'center' },
   notice: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

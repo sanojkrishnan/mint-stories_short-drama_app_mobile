@@ -4,14 +4,14 @@ import { type ComponentRef, type RefObject, useEffect, useRef, useState } from '
 import { useEvent, useEventListener } from 'expo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { VideoLoader } from '../loading/VideoLoader';
-import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Platform, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Playback } from '../services/playback';
 import { colors } from '../theme/colors';
 import { reportView } from '../services/progress';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
 import { PictureButton, usePictureInPicture } from './PictureInPicture';
 import { SeekBar } from './SeekBar';
-import { pictureFrame, videoFit } from './videoLayout';
+import { pictureFrame, portraitSurface, videoFit } from './videoLayout';
 import { usePlaybackProgress, type Session } from './usePlaybackProgress';
 
 // Request regular progress events while the native HLS decoder is active.
@@ -52,7 +52,7 @@ export function VideoSurface({ rendered, speed, title, synopsis, onFirstFrame, s
   const duration = Number.isFinite(player.duration) ? player.duration : 0;
   const position = progress?.currentTime ?? 0;
   const picture = usePictureInPicture();
-  const autoPicture = picture.allowed && !suspended && isPlaying;
+  const autoPicture = picture.allowed && rendered && !suspended && isPlaying;
   const foreground = usePlaybackProgress(player, status, session, picture.active);
   // Release the temporary rate on interruption even if the finger never lifts.
   useEffect(() => {
@@ -71,7 +71,10 @@ export function VideoSurface({ rendered, speed, title, synopsis, onFirstFrame, s
   const window = useWindowDimensions();
   const [viewport, setViewport] = useState({ width: window.width, height: window.height });
   const { videoTrack } = useEvent(player, 'videoTrackChange', { videoTrack: player.videoTrack });
-  const fit = videoFit(viewport, videoTrack?.size, picture.active);
+  const android = Platform.OS === 'android';
+  const portrait = android ? portraitSurface(viewport, videoTrack?.size) : undefined;
+  const frame = portrait ?? (picture.active && !android ? pictureFrame(viewport) : undefined);
+  const fit = portrait && !picture.active ? 'cover' : videoFit(viewport, videoTrack?.size, picture.active);
 
   const mounted = useRef(true);
   // Ignore late acknowledgements after a swipe or exit.
@@ -104,6 +107,12 @@ export function VideoSurface({ rendered, speed, title, synopsis, onFirstFrame, s
       return () => clearTimeout(timeout);
     } else player.pause();
   }, [player, scrubbing, suspended, foreground, wantsPlayback, picture.allowed]);
+
+  // A dismissed floating window must not inherit the entry grace period.
+  function stopPicture() {
+    if (AppState.currentState !== 'active') player.pause();
+    picture.stopped();
+  }
 
   // Route native stream errors to the same retry flow as network failures.
   useEffect(() => {
@@ -147,9 +156,9 @@ export function VideoSurface({ rendered, speed, title, synopsis, onFirstFrame, s
       <VideoBlurTarget ref={blurTarget} style={StyleSheet.absoluteFill} pointerEvents="none">
         <VideoView ref={picture.view} allowsPictureInPicture={picture.allowed}
           startsPictureInPictureAutomatically={autoPicture}
-          onPictureInPictureStart={picture.started} onPictureInPictureStop={picture.stopped}
+          onPictureInPictureStart={picture.started} onPictureInPictureStop={stopPicture}
           surfaceType="textureView" useExoShutter={false} player={player}
-          style={picture.active ? { position: 'absolute', ...pictureFrame(viewport) } : StyleSheet.absoluteFill}
+          style={frame ? { position: 'absolute', ...frame } : StyleSheet.absoluteFill}
           onFirstFrameRender={onFirstFrame} contentFit={fit} nativeControls={false} />
       </VideoBlurTarget>
       <Pressable style={styles.tap} onPress={togglePlayback} accessibilityRole="button"

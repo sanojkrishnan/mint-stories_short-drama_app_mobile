@@ -1,13 +1,16 @@
 import Constants from 'expo-constants';
+import { NativeModules } from 'react-native';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { clearAccountStorage } from './accountStorage';
 import { installationId, clearTokens, readTokens, saveTokens, type Tokens } from './tokenStorage';
 
 // Follow the local Metro host on Wi-Fi changes while keeping the API port.
 function developmentAddress(configured?: string) {
-  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  const script = NativeModules.SourceCode?.getConstants?.()?.scriptURL;
+  const usb = /^http:\/\/(localhost|127\.0\.0\.1):/.test(script ?? '');
+  const host = usb ? '127.0.0.1' : Constants.expoConfig?.hostUri?.split(':')[0];
   const privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/;
-  if (!host || !configured?.startsWith('http://') || !privateAddress.test(host) ||
+  if (!host || !configured?.startsWith('http://') || (!usb && !privateAddress.test(host)) ||
       !/^\d+\.\d+\.\d+\.\d+$/.test(host)) return configured;
   const api = new URL(configured);
   if (!privateAddress.test(api.hostname)) return configured;
@@ -79,21 +82,13 @@ export async function signOut() {
 }
 
 // Clear the session only after the server accepts the confirmed deletion.
-export async function deleteAccount(currentPassword: string) {
+export async function deleteAccount(providerToken: string) {
   await pendingRefresh?.catch(() => undefined);
-  await apiClient.delete('/me', { data: { currentPassword, confirm: true, installationId: await installationId() } });
+  await apiClient.delete('/me', { data: { providerToken, confirm: true, installationId: await installationId() } });
   await pendingRefresh?.catch(() => undefined);
   generation++;
   await clearAccountStorage();
   sessionExpired?.();
-}
-
-// Preserve the guest session when verifying a signup or Google challenge.
-export async function passwordSession(action: 'login' | 'reset' | 'change' | 'verify', body: object) {
-  if (!__DEV__ && !baseURL?.startsWith('https://')) throw new Error('Password sign-in requires a secure connection.');
-  await pendingRefresh?.catch(() => undefined);
-  const result = await apiClient.post<ApiResponse<TokenResponse>>(action === 'verify' ? '/auth/otp/verify' : '/auth/password/' + action, body);
-  await storeSession(result.data.data);
 }
 
 /** Reuse a newer pair when an earlier request reports a late 401. */
@@ -146,7 +141,7 @@ function checkDestination(config: InternalAxiosRequestConfig) {
 function publicRequest(config: InternalAxiosRequestConfig) {
   const path = config.url?.split('?')[0] ?? '';
   if (config.method === 'get') return /^\/(?:home(?:\/trending)?|categories|search|dramas(?:\/[a-f0-9]{24}(?:\/episodes)?)?)$/i.test(path);
-  return config.method === 'post' && ['/auth/otp/request', '/auth/otp/confirm', '/auth/password/request', '/auth/google'].includes(path);
+  return false;
 }
 
 // Bind protected requests and their retries to one viewer.

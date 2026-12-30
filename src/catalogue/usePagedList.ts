@@ -5,7 +5,7 @@ type Batch<T> = { items: T[]; hasMore: boolean };
 type Loader<T> = (page: number, signal: AbortSignal) => Promise<Batch<T>>;
 
 // Load pages sequentially and keep the previous results visible during retries.
-export function usePagedList<T extends { _id: string }>(load: Loader<T>, seed?: Batch<T>, offerReload = true) {
+export function usePagedList<T extends { _id: string }>(load: Loader<T>, seed?: Batch<T>, offerReload = true, onFailure?: () => void) {
   // Avoid requesting past the final page when every item is already visible.
   const [items, setItems] = useState(seed?.items ?? []);
   const [phase, setPhase] = useState<'idle' | 'loading' | 'failed'>(seed ? 'idle' : 'loading');
@@ -32,7 +32,9 @@ export function usePagedList<T extends { _id: string }>(load: Loader<T>, seed?: 
       setItems([...unique.values()]);
       setPhase('idle');
     } catch {
-      if (!controller.signal.aborted) setPhase('failed');
+      if (controller.signal.aborted) return;
+      if (onFailure) onFailure();
+      else setPhase('failed');
     } finally {
       if (pending.current === controller) pending.current = null;
     }

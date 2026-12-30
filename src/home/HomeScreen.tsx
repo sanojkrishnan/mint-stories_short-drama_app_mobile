@@ -1,4 +1,3 @@
-import { useErrorAlert } from '../loading/useErrorAlert';
 import { SectionBoundary } from '../loading/SectionBoundary';
 import { ResumeCatalogue } from './ResumeCard';
 import { useOpenSeries } from '../player/useOpenSeries';
@@ -28,10 +27,16 @@ export function HomeScreen({ navigation }: HomeProps) {
   const [data, setData] = useState<HomeData>();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  useErrorAlert(failed && 'Could not load Home. Check your connection and try again.', reload);
   const request = useRef<AbortController | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsets = useRef(new Map<string, number>());
+
+  // Unmount the complete feed so a retry starts with fresh rows and offsets.
+  function showFailure() {
+    offsets.current.clear();
+    setData(undefined);
+    setFailed(true);
+  }
 
   /** Cancel superseded requests so an old response cannot replace newer rows. */
   async function reload() {
@@ -51,7 +56,7 @@ export function HomeScreen({ navigation }: HomeProps) {
         setRevision(previous => previous + 1);
       }
     } catch {
-      if (!controller.signal.aborted) setFailed(true);
+      if (!controller.signal.aborted) showFailure();
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -87,10 +92,19 @@ export function HomeScreen({ navigation }: HomeProps) {
       <View key={channel.id}
         // Recalculate after layout changes.
         onLayout={({ nativeEvent }) => { offsets.current.set(channel.id, nativeEvent.layout.y); }}>
-        <SectionBoundary label={channel.title} key={revision}><StoryStrip key={revision} rowId={channel.id} stories={channel.dramas} title={channel.title} open={openDrama} /></SectionBoundary>
+        <SectionBoundary label={channel.title} key={revision}><StoryStrip key={revision} rowId={channel.id} stories={channel.dramas} title={channel.title} open={openDrama} onFailure={showFailure} /></SectionBoundary>
       </View>
     );
   }
+
+  if (failed) return (
+    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+      <ScreenHeader title={<>Mint <Text style={styles.highlight}>Stories</Text></>} />
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <HomeNotice message="Could not load stories. Check your connection and try again." retry={reload} />
+      </View>
+    </SafeAreaView>
+  );
 
   const hasCatalogue = data && (data.banners.length > 0 || data.channels.some(
     // A category may exist before any titles are published.
@@ -104,8 +118,7 @@ export function HomeScreen({ navigation }: HomeProps) {
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload}
           colors={[colors.primary]} tintColor={colors.primary} progressBackgroundColor={palette.surface} />}>
         {!data && loading && <HomeSkeleton />}
-        {failed && <HomeNotice message="Couldn’t load stories. Check your connection." retry={reload} />}
-        {!!data?.banners.length && <SectionBoundary label="Featured" key={revision}><StoryStrip key={'featured-' + revision} rowId="featured" stories={data.banners} open={openDrama} /></SectionBoundary>}
+        {!!data?.banners.length && <SectionBoundary label="Featured" key={revision}><StoryStrip key={'featured-' + revision} rowId="featured" stories={data.banners} open={openDrama} onFailure={showFailure} /></SectionBoundary>}
         {data && <Pressable accessibilityRole="button" accessibilityLabel="Search series" style={styles.search}
           onPress={() => navigation.navigate('Search')}>
           <Svg width={21} height={21} viewBox="0 0 24 24">
@@ -120,7 +133,7 @@ export function HomeScreen({ navigation }: HomeProps) {
           </ScrollView>
         )}
         {hasCatalogue && data.channels.map(renderChannel)}
-        {data && !hasCatalogue && !failed && (
+        {data && !hasCatalogue && (
           <HomeNotice empty message="No stories yet. Check back soon." retry={reload} />
         )}
       </ScrollView>

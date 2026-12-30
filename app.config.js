@@ -1,6 +1,7 @@
 // Keep native identifiers in the build environment and private credentials off the device.
 module.exports = function configure({ config }) {
   const plugins = [...config.plugins, 'expo-notifications', ['expo-video', { supportsPictureInPicture: true }]];
+  plugins.push(['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false }]);
   const androidAppId = process.env.ADMOB_ANDROID_APP_ID?.trim();
   const iosAppId = process.env.ADMOB_IOS_APP_ID?.trim();
   if (androidAppId || iosAppId) {
@@ -8,6 +9,13 @@ module.exports = function configure({ config }) {
     plugins.push(['react-native-google-mobile-ads', { androidAppId, iosAppId, delayAppMeasurementInit: true }]);
     plugins.push(['@react-native-google-mobile-ads/facebook', { skAdNetworkItems }]);
   }
+
+  const appID = process.env.EXPO_PUBLIC_FACEBOOK_APP_ID?.trim();
+  const clientToken = process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN?.trim();
+  if (appID && clientToken) plugins.push(['react-native-fbsdk-next', {
+    appID, clientToken, displayName: 'Mint Stories', scheme: 'fb' + appID,
+    advertiserIDCollectionEnabled: false, autoLogAppEventsEnabled: false, isAutoInitEnabled: false,
+  }]);
 
   const client = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
   const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME?.trim() || client?.split('.').reverse().join('.');

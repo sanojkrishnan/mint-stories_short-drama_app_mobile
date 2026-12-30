@@ -62,7 +62,7 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
   }
 
   // Mark unavailable and locked episodes before selection.
-  function renderTile(number: number, ready: boolean) {
+  function renderTile(number: number, ready: boolean, width: number) {
     const selected = number === current;
     const state = !ready ? 'Not ready' : !eligible.includes(number) ? 'Locked' : '';
 
@@ -76,7 +76,8 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
     return (
       <Pressable key={number} accessibilityRole="button" disabled={!!state} accessibilityState={{ selected, disabled: !!state }}
         accessibilityLabel={'Episode ' + number + (pending ? ', coins or ad required' : state ? ', ' + state : '')}
-        onPress={choose} style={({ pressed }) => [styles.tile, !!state && styles.disabled, pending ? styles.pendingTile : selected && styles.selected, pressed && styles.pressed]}>
+        onPress={choose} style={({ pressed }) => [styles.tile, { width }, !!state && styles.disabled,
+          pending ? styles.pendingTile : selected && styles.selected, pressed && styles.pressed]}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.text, pending ? styles.pendingNumber : selected && styles.light]}>{number}</Text>
         {!!state && <Svg width={12} height={14} viewBox="0 0 12 14">
           <Rect x={1} y={6} width={10} height={7} rx={2} fill={styles.text.color} />
@@ -116,7 +117,7 @@ export function EpisodePicker({ seriesTitle, featuredCoverUrl, coverUrl, eligibl
 // Prepare both palettes without changing the layout.
 const useStyles = createThemeStyles(palette => StyleSheet.create({
   disabled: { opacity: 0.4 },
-  pendingTile: { borderColor: palette.unavailable, borderWidth: palette.dark ? 1 : 2,
+  pendingTile: { borderColor: palette.unavailable,
     backgroundColor: palette.unavailable + (palette.dark ? '10' : '30') },
   pendingNumber: { color: palette.unavailable, fontWeight: palette.dark ? '700' : '800' },
   backdrop: { flex: 1, backgroundColor: 'transparent' },
@@ -128,7 +129,7 @@ const useStyles = createThemeStyles(palette => StyleSheet.create({
     marginHorizontal: 18, marginTop: 8, marginBottom: 12 },
   title: { color: palette.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.4 },
   current: { color: palette.text, opacity: 0.75, fontSize: 13, fontWeight: '600' },
-  tile: { flex: 1, maxWidth: '18%', minHeight: 46, borderRadius: 12, alignItems: 'center', flexDirection: 'row', gap: 3,
+  tile: { height: 46, flexShrink: 0, overflow: 'hidden', borderRadius: 12, alignItems: 'center', flexDirection: 'row', gap: 3,
     justifyContent: 'center', backgroundColor: palette.text + '0E', borderWidth: 1, borderColor: 'transparent' },
   selected: { backgroundColor: colors.primary },
   pressed: { opacity: 0.65 },

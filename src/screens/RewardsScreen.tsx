@@ -1,3 +1,7 @@
+import Constants from 'expo-constants';
+import { CoinCelebration, RewardBlurTarget } from './CoinCelebration';
+import { RewardButton, TaskCard } from './RewardButtons';
+import { useRewardClaims } from './useRewardClaims';
 import { useErrorAlert } from '../loading/useErrorAlert';
 import { SectionBoundary } from '../loading/SectionBoundary';
 import { MintCoinLoader } from '../loading/MintCoinLoader';
@@ -39,7 +43,7 @@ export function RewardsScreen() {
     </Text>
     <RewardButton title="Retry loading account" onPress={retryAccount} />
   </View>;
-  if (!pass) return <EarnRewards key={profile?.type} />;
+  if (!pass) return <EarnRewards key={profile?.id} />;
   return <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: surface }}>
     <ScreenHeader title="VIP Pass" />
     <ScrollView contentContainerStyle={{ padding: 20 }}>
@@ -65,10 +69,12 @@ function EarnRewards() {
   const latestRead = useRef(0);
   const exclusiveAction = useRef(false);
   const [pending, setPending] = useState(new Set<string>());
-  const busy = purchasing || pending.size > 0;
-  const exclusive = purchasing || pending.has('checkin') ||
-    wallet?.tasks.some(task => task.kind === 'ad' && pending.has(task._id));
   const [message, setMessage] = useState('');
+  const blurTarget = useRef<ComponentRef<typeof View>>(null);
+  const { rows, collect, collecting, celebration, dismiss, daily } = useRewardClaims(wallet, acceptWallet, setMessage);
+  const busy = !!collecting || purchasing || pending.size > 0;
+  const exclusive = !!collecting || purchasing || pending.has('checkin') ||
+    wallet?.tasks.some(task => task.kind === 'ad' && pending.has(task._id));
   useErrorAlert(message, () => run());
 
   // Jump directly to earning tasks when opening Rewards from a locked episode.
@@ -88,7 +94,7 @@ function EarnRewards() {
   async function run(task?: Task | 'checkin') {
     const key = task === 'checkin' ? task : task?._id ?? 'refresh';
     const requiresExclusiveAccess = task === 'checkin' || task?.kind === 'ad';
-    if (purchasing || exclusiveAction.current || active.current.has(key) ||
+    if (collecting || purchasing || exclusiveAction.current || active.current.has(key) ||
       (requiresExclusiveAccess && active.current.size)) return;
     exclusiveAction.current = requiresExclusiveAccess;
     active.current.add(key);
@@ -98,15 +104,15 @@ function EarnRewards() {
     setMessage('');
     try {
       if (task === 'checkin') {
-        const latest = await getWallet();
-        if (latest.checkin.claimed) return acceptWallet(latest);
-        if (!latest.vipUntil) return acceptWallet(await watchAd(latest, 'checkin', latest.checkin.date));
+        if (wallet?.checkin.claimed) return acceptWallet(await watchAd(wallet, 'checkin', wallet.checkin.date));
         await apiClient.post('/rewards/checkin', {});
       } else if (task?.kind === 'ad' && wallet) {
         return acceptWallet(await watchAd(wallet, 'task', task._id));
       } else if (task) {
         if (task.builtin === 'invite' || task.builtin === 'share') {
-          const response = await Share.share({ message: ('Watch Mint Stories with me! ' + (task.url || '')).trim() });
+          const packageName = Constants.expoConfig?.android?.package ?? 'com.voxmint.mintstories';
+          const link = task.url || 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(packageName);
+          const response = await Share.share({ message: 'Watch Mint Stories with me! ' + link });
           if (response.action !== Share.sharedAction) return;
         } else {
           if (!task.url) throw new Error('This link is unavailable.');
@@ -134,6 +140,7 @@ function EarnRewards() {
   useEffect(() => { void run(); }, []);
 
   return <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: surface }}>
+    <RewardBlurTarget ref={blurTarget} style={{ flex: 1 }}>
     <ScreenHeader title="Rewards" balance={profile?.coins ?? null} />
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled"
     contentContainerStyle={{ padding, paddingTop: 16, gap: 16 }}>
@@ -167,64 +174,32 @@ function EarnRewards() {
             </View>;
           })}
         </View>
-        <RewardButton title={wallet.checkin.claimed ? 'Checked in today' : (wallet.vipUntil ? 'Check in for ' : 'Watch 1 ad to check in for ') +
-          mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])} disabled={wallet.checkin.claimed} pending={pending.has('checkin')} locked={busy}
-          onPress={() => run('checkin')} />
+        <RewardButton claim={!!daily} title={daily ? 'Claim' : !wallet.checkin.claimed
+          ? 'Check in for ' + mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])
+          : wallet.checkin.bonus.count >= wallet.checkin.bonus.limit ? 'All bonuses earned'
+          : 'Watch ad for +' + mintAmount(wallet.checkin.coins[wallet.checkin.day - 1]) +
+            ' (' + wallet.checkin.bonus.count + '/' + wallet.checkin.bonus.limit + ')'}
+          disabled={!daily && wallet.checkin.claimed && wallet.checkin.bonus.count >= wallet.checkin.bonus.limit}
+          pending={daily ? collecting === daily._id : pending.has('checkin')} locked={busy}
+          onPress={() => daily ? collect(daily) : run('checkin')} />
       </View>}
       <SectionBoundary label="store offers"><StoreOffers wallet={wallet} text={text} busy={busy} setBusy={setPurchasing} confirmed={setWallet} /></SectionBoundary>
-      <Text onLayout={event => setTasksTop(event.nativeEvent.layout.y)}
-        style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>
-      {wallet.waits?.map(wait => <Text key={wait.queue} style={{ color: text }}>
-        {wait.queue === 'video' ? 'Watch videos' : 'Follow or subscribe'} ({wait.count}/{wait.limit}) - {
-          wait.count >= wait.limit ? 'Daily limit reached' : 'Next link'} at {new Date(wait.available).toLocaleTimeString()}
-      </Text>)}
-      {!!wallet.waits?.length && <Text style={{ color: text }}>Tap Refresh rewards after the wait to see new tasks.</Text>}
-      {wallet.tasks.map(task => <SectionBoundary key={task._id} label="this task">
-        <TaskCard task={task} pending={pending.has(task._id)}
-          busy={!!exclusive || pending.has(task._id) || (task.kind === 'ad' && busy)} submit={() => run(task)} />
+      <View onLayout={event => setTasksTop(event.nativeEvent.layout.y)} style={{ gap: 16 }}>
+      {rows.length > 0 && <Text style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>}
+      {rows.map(({ task, receipt }) => <SectionBoundary key={task._id} label="this task">
+        <TaskCard claim={!!receipt} task={task} pending={receipt ? collecting === receipt._id : pending.has(task._id)}
+          busy={receipt ? !!busy : !!exclusive || pending.has(task._id) || (task.kind === 'ad' && !!busy)}
+          submit={() => receipt ? collect(receipt) : run(task)} />
       </SectionBoundary>)}
-      {!wallet.tasks.length && !wallet.waits?.length && <Text style={{ color: text }}>No new tasks right now.</Text>}
+      </View>
     </>}
     {!!message && <Text accessibilityRole="alert" style={{ color: text }}>{message}</Text>}
     <RewardButton title="Refresh rewards" secondary pending={pending.has('refresh')}
       locked={exclusive || pending.has('refresh')} onPress={() => run()} />
     <GooglePlayRating />
     </ScrollView>
+    </RewardBlurTarget>
+    {celebration !== undefined && <CoinCelebration target={blurTarget} coins={celebration} dismiss={dismiss} />}
     {busy && !wallet && <MintCoinLoader overlay />}
   </SafeAreaView>;
-}
-
-// Share touch feedback and sizing across sign-in, tasks and refresh.
-function RewardButton({ title, onPress, disabled, secondary, pending, locked }: {
-  title: string; onPress: () => void; disabled?: boolean; secondary?: boolean; pending?: boolean; locked?: boolean;
-}) {
-  const { text } = usePalette();
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || locked, busy: pending }} disabled={disabled || locked}
-    onPress={onPress} style={({ pressed }) => ({
-      flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, minHeight: 54,
-      borderRadius: 18, paddingHorizontal: 14, alignSelf: 'stretch', opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
-      backgroundColor: secondary ? colors.primary + '14' : colors.primary,
-    })}>
-    {pending && <MintCoinLoader compact />}
-    <Text style={{ color: secondary ? text : colors.background, fontSize: 16, fontWeight: '800',
-      flexShrink: 1, textAlign: 'center' }}>{title}</Text>
-    {!secondary && !pending && <Text style={{ color: colors.background, fontSize: 23 }}>{'\u2192'}</Text>}
-  </Pressable>;
-}
-
-// Use one action per eligible task.
-function TaskCard({ task, busy, pending, submit }: {
-  task: Task; busy: boolean; pending: boolean; submit: () => Promise<void>;
-}) {
-  const { text } = usePalette();
-  return <View style={{ gap: 12, borderRadius: 16, backgroundColor: colors.primary + '18', padding: 16 }}>
-    <Text style={{ color: text, fontWeight: '700', fontSize: 17 }}>{task.title}{task.limit ? ' (' + task.count + '/' + task.limit + ')' : ''}</Text>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <MintCoin /><Text style={{ color: text, fontWeight: '700' }}>+{mintAmount(task.coins)}</Text>
-    </View>
-    <RewardButton pending={pending} locked={busy} title={task.kind === 'ad' ? 'Watch ad' :
-      task.builtin === 'invite' ? 'Invite friends' : task.builtin === 'share' ? 'Share with friends' :
-      task.queue === 'video' ? 'Open video' : task.queue === 'follow' ? 'Open channel or profile' : 'Open task'}
-      onPress={submit} />
-  </View>;
 }

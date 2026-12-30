@@ -87,20 +87,26 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
       {!wallet && !error && <MintCoinLoader onVideo />}
       {wallet && <>
         <Text numberOfLines={1} adjustsFontSizeToFit style={styles.title}>Unlock episode {number}</Text>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(true)}
+        <Pressable accessibilityRole="button" disabled={busy || wallet.episodeAds?.count >= wallet.episodeAds?.limit} onPress={() => unlock(true)}
           style={({ pressed }) => [styles.watch, { opacity: pressed ? 0.7 : 1 }]}>
           {pending === 'ad' ? <MintCoinLoader compact /> : <View style={styles.play} />}
-          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>Watch ad to unlock</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>{wallet.episodeAds?.count >= wallet.episodeAds?.limit ? 'Daily ad limit reached' : 'Watch ad to unlock'}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={openTasks}
-          style={({ pressed }) => [styles.tasks, { opacity: pressed ? 0.7 : 1 }]}>
-          <MintCoin size={21} /><Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>Earn coins with tasks</Text>
-        </Pressable>
+        {wallet.coins >= wallet.price ? (
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(false)}
+            style={({ pressed }) => [styles.spend, { opacity: pressed ? 0.8 : 1 }]}>
+            {pending === 'coins' ? <MintCoinLoader compact /> : <MintCoin size={28} />}
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.action, styles.spendLabel]}>
+              Spend {mintAmount(wallet.price)}
+            </Text>
+          </Pressable>
+        ) : (
+          <Pressable accessibilityRole="button" disabled={busy} onPress={openTasks}
+            style={({ pressed }) => [styles.tasks, { opacity: pressed ? 0.7 : 1 }]}>
+            <MintCoin size={21} /><Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>Earn coins with tasks</Text>
+          </Pressable>
+        )}
         {wallet.ads > 1 && <Text style={styles.note}>{watched} of {wallet.ads} ads watched</Text>}
-        {wallet.coins >= wallet.price &&
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(false)} style={styles.spend}>
-            {pending === 'coins' ? <MintCoinLoader compact /> : <MintCoin size={22} />}<Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>Spend {mintAmount(wallet.price)}</Text>
-          </Pressable>}
       </>}
     </View>
     {!wallet && !!error && <ReloadPlayback retry={() => setAttempt(value => value + 1)} />}
@@ -128,5 +134,8 @@ const styles = StyleSheet.create({
   note: { color: colors.background, fontSize: 14, textAlign: 'center' },
   tasks: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, minHeight: 48,
     borderRadius: 24, borderColor: colors.background + '55', borderWidth: 1 },
-  spend: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44 },
+  spend: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.coinGold, borderColor: colors.coinHighlight, borderWidth: 1,
+    borderRadius: 32, minHeight: 58, paddingVertical: 12, paddingHorizontal: 26 },
+  spendLabel: { color: colors.darkSurface, fontWeight: '800' },
 });

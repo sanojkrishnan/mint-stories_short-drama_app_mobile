@@ -51,6 +51,7 @@ export function usePagerLayout<Item>(index: number) {
   useLayoutEffect(() => {
     if (!height) return;
     anchored.current = true;
+    align();
     scheduleAlignment();
     return cancelAlignment;
   }, [height]);

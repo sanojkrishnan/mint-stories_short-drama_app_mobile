@@ -93,7 +93,7 @@ export function ResumeCard({ catalogue, open, busy, hidden, cancel, footerTop }:
       accessibilityLabel={'Resume ' + story.title + ', episode ' + entry.lastEpisodeNumber + ' at ' + timestamp}
       accessibilityHint="Drag to move the thumbnail"
       style={({ pressed }) => [styles.artwork, pressed && { opacity: 0.85 }]}>
-      <EpisodePoster key={thumbnail ?? story._id} thumbnail={thumbnail} cover={story.coverUrl || story.featuredCoverUrl} />
+      <EpisodePoster fillTile key={thumbnail ?? story._id} thumbnail={thumbnail} cover={story.coverUrl || story.featuredCoverUrl} />
       <View pointerEvents="none" style={styles.play}>
         {busy ? <ActivityIndicator size="small" color={colors.background} /> :
           <Svg width={18} height={18} viewBox="0 0 18 18">

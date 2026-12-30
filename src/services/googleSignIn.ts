@@ -1,6 +1,5 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { Platform } from 'react-native';
-import { apiClient, type ApiResponse } from './apiClient';
+import { Platform, TurboModuleRegistry } from 'react-native';
 
 const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
 const mobileClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
@@ -8,17 +7,22 @@ const mobileClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
 // Check the public token audience before launching the native account chooser.
 export function googleAvailability(serverClientId?: string | null) {
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
-    return 'Google sign-in requires a native Mint Stories build. Use email or phone in Expo Go.';
+    return 'Google sign-in requires a native Mint Stories build.';
+  }
+  if (!TurboModuleRegistry.get('RNGoogleSignin')) {
+    return 'Google sign-in requires an updated Mint Stories build.';
   }
   if (!serverClientId || (mobileClientId && mobileClientId !== serverClientId)) {
-    return 'Google sign-in is not configured. Use phone or email.';
+    return 'Google sign-in is not configured.';
   }
   if (Platform.OS === 'ios' && !iosClientId) return 'Google sign-in is unavailable on this iOS build.';
   return '';
 }
 
-// Authenticate with Google and then start the mandatory email verification challenge.
+// Return the native Google credential for server verification.
 export async function startGoogleSignIn(webClientId: string) {
+  const issue = googleAvailability(webClientId);
+  if (issue) throw new Error(issue);
   const sdk = await import('@react-native-google-signin/google-signin').catch(() => {
     throw new Error('Install a native build with Google sign-in enabled.');
   });
@@ -37,9 +41,8 @@ export async function startGoogleSignIn(webClientId: string) {
     if (isErrorWithCode(error) && error.code === '10') {
       throw new Error('Google sign-in is unavailable for this Android signing certificate or package.');
     }
-    throw new Error('Google could not sign in on this build. Try phone or email.');
+    throw new Error('Google could not sign in on this build.');
   }
   if (!idToken) throw new Error('Google did not return a sign-in token. Please try again.');
-  const response = await apiClient.post<ApiResponse<{ email: string }>>('/auth/google', { idToken });
-  return { email: response.data.data.email, idToken };
+  return idToken;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pictureFrame, videoFit } from '../src/player/videoLayout.ts';
+import { pictureFrame, portraitSurface, videoFit } from '../src/player/videoLayout.ts';
 
 const windows = [
   [280, 480], [320, 568], [360, 640], [375, 812], [390, 844], [412, 915],
@@ -44,5 +44,18 @@ test('picture in picture always fits without cropping the active track', () => {
     assert.ok(frame.left >= -1e-8 && frame.top >= -1e-8);
     assert.ok(Math.abs(frame.width + 2 * frame.left - width) < 1e-8);
     assert.ok(Math.abs(frame.height + 2 * frame.top - height) < 1e-8);
+  }
+});
+
+// Source loading, phone rotation and expansion must preserve the portrait surface.
+test('Android portrait surfaces stay 9:16 before PiP entry and after expansion', () => {
+  for (const [width, height] of windows) {
+    const viewport = { width, height };
+    const frame = portraitSurface(viewport, { width: 1080, height: 1920 });
+    assert.deepEqual(portraitSurface(viewport), frame);
+    assert.ok(Math.abs(frame.width / frame.height - 9 / 16) < 1e-8);
+    assert.ok(Math.abs(frame.width + 2 * frame.left - width) < 1e-8);
+    assert.ok(Math.abs(frame.height + 2 * frame.top - height) < 1e-8);
+    assert.equal(portraitSurface(viewport, { width: 1920, height: 1080 }), undefined);
   }
 });

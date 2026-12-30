@@ -88,7 +88,7 @@ export function ProfileSupport() {
           <TextInput multiline maxLength={2000} textAlignVertical="top" style={[field, { minHeight: 120, maxHeight: 220 }]}
             value={message} onChangeText={setMessage} editable={!busy} accessibilityLabel="Message"
             placeholder={contact ? 'How can we help?' : 'What could we improve?'} placeholderTextColor={text + '99'} />
-          <Text style={{ color: text }}>Please leave out passwords, OTPs and payment details.</Text>
+          <Text style={{ color: text }}>Please leave out sign-in credentials and payment details.</Text>
           {!!error && <Text accessibilityRole="alert" style={{ color: text, fontWeight: '700' }}>{error}</Text>}
           <ProfileAction primary disabled={busy} title={busy ? 'Sending...' : 'Send'} onPress={submit} />
           <ProfileAction locked={busy} title="Cancel" onPress={close} />

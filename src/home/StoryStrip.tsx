@@ -6,12 +6,12 @@ import { storyPages } from './storyPages';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePagedList } from '../catalogue/usePagedList';
 import { getHomeRow } from '../services/homeRows';
-import { Animated, AppState, Pressable, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import type { Story } from '../services/home';
 import { StoryCard } from './StoryCard';
 
-type Props = { rowId?: string; stories: Story[]; open: (story: Story) => void; title?: string };
+type Props = { onFailure: () => void; rowId?: string; stories: Story[]; open: (story: Story) => void; title?: string };
 
 /** Keep horizontal lists keyed to stable drama identifiers. */
 function storyKey(page: Story[]) {
@@ -19,13 +19,13 @@ function storyKey(page: Story[]) {
 }
 
 /** Use a snapping carousel for featured stories and paged grids for titled sections. */
-export function StoryStrip({ stories, title, open, rowId }: Props) {
+export function StoryStrip({ stories, title, open, rowId, onFailure }: Props) {
   // Fetch only the strip the viewer is browsing.
   function load(page: number, signal: AbortSignal) {
     return getHomeRow(rowId ?? 'new', page, signal);
   }
 
-  const row = usePagedList(load, { items: stories, hasMore: !!rowId && stories.length === 20 });
+  const row = usePagedList(load, { items: stories, hasMore: !!rowId && stories.length === 20 }, false, onFailure);
   const items = rowId ? row.items : stories;
   const styles = useStyles();
   const { width } = useWindowDimensions();
@@ -97,10 +97,7 @@ export function StoryStrip({ stories, title, open, rowId }: Props) {
           ListFooterComponent={row.phase === 'loading' ?
             <View style={{ width: pageWidth }}>
               {title ? <StorySkeletonRows rows={4} /> : <StorySkeleton featured />}
-            </View> :
-            row.phase === 'failed' ? <Pressable accessibilityRole="button" onPress={row.retry}>
-              <Text style={styles.empty}>Retry</Text>
-            </Pressable> : undefined}
+            </View> : undefined}
           keyExtractor={storyKey} renderItem={renderStory} contentContainerStyle={styles.strip}
           snapToInterval={interval} disableIntervalMomentum={!!title} decelerationRate="fast"
           onContentSizeChange={() => {

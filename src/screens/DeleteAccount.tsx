@@ -1,24 +1,22 @@
 import { useErrorAlert } from '../loading/useErrorAlert';
 import { useState } from 'react';
 import { Alert, Keyboard, Pressable, Text, View } from 'react-native';
-import axios from 'axios';
 import { deleteAccount } from '../services/apiClient';
 import { usePalette } from '../theme/ThemeProvider';
-import { PasswordField } from './ProfileFields';
 import { ProfileAction } from './ProfileAction';
 
-// Require a fresh password and a separate confirmation before erasing an account.
-export function DeleteAccount() {
+import { providerCredential, type Provider } from '../services/socialSignIn';
+
+// Require a matching credential and a separate confirmation before erasing an account.
+export function DeleteAccount({ provider, client }: { provider?: Provider; client?: string | null }) {
   const { text } = usePalette();
   const [expanded, setExpanded] = useState(false);
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   useErrorAlert(error);
   const [busy, setBusy] = useState(false);
 
   // Discard private input when closing the panel.
   function cancel() {
-    setPassword('');
     setError('');
     setExpanded(false);
   }
@@ -29,17 +27,17 @@ export function DeleteAccount() {
     setBusy(true);
     setError('');
     try {
-      await deleteAccount(password);
+      if (!provider) throw new Error('Contact support to verify your account.');
+      const token = await providerCredential(provider, client);
+      if (!token) return;
+      await deleteAccount(token);
       Alert.alert('Account deleted', 'Your Mint Stories account has been removed.');
-    } catch (failure) {
-      setPassword('');
-      setError(axios.isAxiosError(failure) && failure.response?.status === 400
-        ? 'Check your current password and try again.'
-        : 'Could not confirm deletion. Please check your connection and try again.');
+    } catch {
+      setError(provider ? 'Verify the same account and try again.' : 'Contact support to verify your account.');
     } finally { setBusy(false); }
   }
 
-  // Make it safe to back out even after typing a valid password.
+  // Make it safe to back out before provider verification.
   function confirm() {
     Keyboard.dismiss();
     Alert.alert('Permanently delete your account?', 'This cannot be undone. You will be signed out on all devices.', [
@@ -57,8 +55,7 @@ export function DeleteAccount() {
     <Text accessibilityRole="header" style={{ color: text, fontSize: 19, fontWeight: '800' }}>Delete account</Text>
     <Text style={{ color: text, lineHeight: 21 }}>Your profile, watch history, saved shows and likes will be deleted. You will lose your balance, unlocked episodes and remaining VIP access.</Text>
     <Text style={{ color: text, lineHeight: 21 }}>We retain coded records of your verified sign-in details and app installation to prevent repeat welcome offers. Support messages and existing viewing reports remain separate.</Text>
-    <PasswordField label="Current password" existing busy={busy} value={password} update={setPassword} error={error} />
     <ProfileAction primary title="Keep account" onPress={cancel} disabled={busy} />
-    <ProfileAction title={busy ? 'Deleting...' : 'Delete account'} onPress={confirm} disabled={busy || !password} />
+    <ProfileAction title={busy ? 'Deleting...' : 'Delete account'} onPress={confirm} disabled={busy} />
   </View>;
 }

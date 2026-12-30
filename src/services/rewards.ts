@@ -1,11 +1,14 @@
 import { showRewardedAd, confirmationAttempts, confirmationInterval } from './mobileAds';
 import { apiClient, type ApiResponse } from './apiClient';
 
-export type Task = { queue?: "video" | "follow"; builtin?: string; count?: number; limit?: number; _id: string; title: string; kind: 'ad' | 'manual'; url?: string; coins: number };
+export type Task = { queue?: "video" | "follow" | "subscribe"; builtin?: string; count?: number; limit?: number; _id: string; title: string; kind: 'ad' | 'manual'; url?: string; coins: number };
 export type Product = { id: string; title?: string; days?: number; coins?: number; price: number;
   offer?: Product & { expiresAt: string } };
-export type Wallet = { canPurchase: boolean; vipStartedAt?: string | null; vipUntil: string | null; products: Product[]; purchaseCount: number; checkin: { date: string; day: number; claimed: boolean; coins: number[] }; userId: string; coins: number; tasks: Task[]; serverTime: number;
-  waits: { queue: 'video' | 'follow'; count: number; limit: number; available: number }[];
+export type PendingReward = { _id: string; taskId: string; coins: number; title: string };
+export type Wallet = { pendingRewards: PendingReward[];
+  emptyQueues?: { queue: string; count: number; limit: number }[];
+  episodeAds: { count: number; limit: number }; canPurchase: boolean; vipStartedAt?: string | null; vipUntil: string | null; products: Product[]; purchaseCount: number; checkin: { bonus: { count: number; limit: number }; date: string; day: number; claimed: boolean; coins: number[] }; userId: string; coins: number; tasks: Task[]; serverTime: number;
+  waits: { queue: 'video' | 'follow' | 'subscribe'; count: number; limit: number; available: number }[];
   feedbackCoins: number; price: number; freeEpisodes: number; ads: number; watched: string[]; unlocks: string[] };
 
 // Guests receive the public pass list without wallet details.
@@ -24,6 +27,8 @@ let activeAd = false;
 export async function watchAd(wallet: Wallet, kind: 'episode' | 'task' | 'checkin', id: string) {
   if (wallet.vipUntil) throw new Error('VIP viewers do not need ads.');
   if (activeAd) throw new Error('Another reward is in progress.');
+  const usage = kind === 'episode' ? wallet.episodeAds : kind === 'checkin' ? wallet.checkin.bonus : wallet.tasks.find(item => item._id === id);
+  if (usage?.limit && (usage.count ?? 0) >= usage.limit) throw new Error('Daily ad limit reached.');
   activeAd = true;
   try {
     await showRewardedAd(wallet.userId, kind + ':' + id);
@@ -42,7 +47,7 @@ async function confirmReward(wallet: Wallet, kind: 'episode' | 'task' | 'checkin
     const updated = next.tasks.find(task => task._id === id);
     const previous = wallet.tasks.find(task => task._id === id);
     if (kind === 'checkin') {
-      if (next.checkin.date === id && next.checkin.claimed) return next;
+      if (next.checkin.date === id && next.checkin.bonus.count > wallet.checkin.bonus.count) return next;
       continue;
     }
     if (kind === 'task' ? !updated || (updated.count ?? 0) > (previous?.count ?? 0)
