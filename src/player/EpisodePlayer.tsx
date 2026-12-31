@@ -116,6 +116,17 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
     return () => controller.abort();
   }, [episodeId, attempt, autoUnlock]);
 
+  // Reauthorize long playback once per URL, keeping progress and the same playback ID.
+  useEffect(() => {
+    if (!source || failure || suspended || !rendered || !source.playbackId) return;
+    const expiry = Date.parse(source.expiresAt);
+    if (!Number.isFinite(expiry) || (source.vipUntil && Date.parse(source.vipUntil) <= expiry + 1000)) return;
+    const remaining = expiry - Date.now();
+    if (remaining < 10000 && attempt > 0) return;
+    const timeout = setTimeout(retry, Math.max(0, remaining - 10000));
+    return () => clearTimeout(timeout);
+  }, [source, failure, suspended, rendered]);
+
   // Refresh access when the current VIP pass expires during playback.
   useEffect(() => {
     if (!source?.vipUntil) return;

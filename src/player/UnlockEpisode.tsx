@@ -1,3 +1,4 @@
+import { useAdCooldown } from '../services/adCooldown';
 import { useErrorAlert } from '../loading/useErrorAlert';
 import { ReloadPlayback } from './PlaybackIcon';
 import { useEffect, useState } from 'react';
@@ -23,6 +24,7 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
   const navigation = useNavigation<PlayerProps['navigation']>();
   const route = useRoute<PlayerProps['route'] | ForYouProps['route']>();
   const [wallet, setWallet] = useState<Wallet>();
+  const cooldown = useAdCooldown(wallet?.userId);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<'ad' | 'coins'>();
   const [error, setError] = useState('');
@@ -87,10 +89,10 @@ export function UnlockEpisode({ number, episodeId, retry, onSpent }: Props) {
       {!wallet && !error && <MintCoinLoader onVideo />}
       {wallet && <>
         <Text numberOfLines={1} adjustsFontSizeToFit style={styles.title}>Unlock episode {number}</Text>
-        <Pressable accessibilityRole="button" disabled={busy || wallet.episodeAds?.count >= wallet.episodeAds?.limit} onPress={() => unlock(true)}
-          style={({ pressed }) => [styles.watch, { opacity: pressed ? 0.7 : 1 }]}>
+        <Pressable accessibilityRole="button" disabled={busy || cooldown > 0 || wallet.episodeAds?.count >= wallet.episodeAds?.limit} onPress={() => unlock(true)}
+          style={({ pressed }) => [styles.watch, { opacity: cooldown ? 0.55 : pressed ? 0.7 : 1 }]}>
           {pending === 'ad' ? <MintCoinLoader compact /> : <View style={styles.play} />}
-          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>{wallet.episodeAds?.count >= wallet.episodeAds?.limit ? 'Daily ad limit reached' : 'Watch ad to unlock'}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.action}>{cooldown ? 'Watch ad in ' + cooldown + 's' : wallet.episodeAds?.count >= wallet.episodeAds?.limit ? 'Daily ad limit reached' : 'Watch ad to unlock'}</Text>
         </Pressable>
         {wallet.coins >= wallet.price ? (
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => unlock(false)}

@@ -25,8 +25,8 @@ export function RewardButton({ claim, title, onPress, disabled, secondary, pendi
 }
 
 // Use one action per eligible task.
-export function TaskCard({ claim, task, busy, pending, submit }: {
-  claim: boolean; task: Task; busy: boolean; pending: boolean; submit: () => Promise<void>;
+export function TaskCard({ cooldown, claim, task, busy, pending, submit }: {
+  cooldown: number; claim: boolean; task: Task; busy: boolean; pending: boolean; submit: () => Promise<void>;
 }) {
   const { text } = usePalette();
   return <View style={{ gap: 12, borderRadius: 16, backgroundColor: colors.primary + '18', padding: 16 }}>
@@ -34,8 +34,8 @@ export function TaskCard({ claim, task, busy, pending, submit }: {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <MintCoin /><Text style={{ color: text, fontWeight: '700' }}>+{mintAmount(task.coins)}</Text>
     </View>
-    <RewardButton claim={claim} pending={pending} locked={busy} title={claim ? 'Claim' : task.kind === 'ad' ? 'Watch ad' :
-      task.builtin === 'invite' ? 'Invite friends' : task.builtin === 'share' ? 'Share with friends' :
+    <RewardButton disabled={!claim && task.kind === 'ad' && cooldown > 0} claim={claim} pending={pending} locked={busy} title={claim ? 'Claim' : task.kind === 'ad' ? (cooldown ? 'Watch ad in ' + cooldown + 's' : 'Watch ad') :
+      task.builtin === 'share' ? 'Share with friends' :
       task.queue === 'video' ? 'Open video' : task.queue === 'subscribe' ? 'Subscribe' : task.queue === 'follow' ? 'Open channel or profile' : 'Open task'}
       onPress={submit} />
   </View>;

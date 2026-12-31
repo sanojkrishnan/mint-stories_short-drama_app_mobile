@@ -1,3 +1,4 @@
+import { useAdCooldown } from '../services/adCooldown';
 import Constants from 'expo-constants';
 import { CoinCelebration, RewardBlurTarget } from './CoinCelebration';
 import { RewardButton, TaskCard } from './RewardButtons';
@@ -64,6 +65,7 @@ function EarnRewards() {
   const [tasksTop, setTasksTop] = useState<number>();
   const { text, surface } = usePalette();
   const [wallet, setWallet] = useState<Wallet>();
+  const cooldown = useAdCooldown(wallet?.userId);
   const [purchasing, setPurchasing] = useState(false);
   const active = useRef(new Set<string>());
   const latestRead = useRef(0);
@@ -109,7 +111,7 @@ function EarnRewards() {
       } else if (task?.kind === 'ad' && wallet) {
         return acceptWallet(await watchAd(wallet, 'task', task._id));
       } else if (task) {
-        if (task.builtin === 'invite' || task.builtin === 'share') {
+        if (task.builtin === 'share') {
           const packageName = Constants.expoConfig?.android?.package ?? 'com.voxmint.mintstories';
           const link = task.url || 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(packageName);
           const response = await Share.share({ message: 'Watch Mint Stories with me! ' + link });
@@ -176,10 +178,11 @@ function EarnRewards() {
         </View>
         <RewardButton claim={!!daily} title={daily ? 'Claim' : !wallet.checkin.claimed
           ? 'Check in for ' + mintAmount(wallet.checkin.coins[wallet.checkin.day - 1])
+          : cooldown ? 'Watch ad in ' + cooldown + 's'
           : wallet.checkin.bonus.count >= wallet.checkin.bonus.limit ? 'All bonuses earned'
           : 'Watch ad for +' + mintAmount(wallet.checkin.coins[wallet.checkin.day - 1]) +
             ' (' + wallet.checkin.bonus.count + '/' + wallet.checkin.bonus.limit + ')'}
-          disabled={!daily && wallet.checkin.claimed && wallet.checkin.bonus.count >= wallet.checkin.bonus.limit}
+          disabled={!daily && wallet.checkin.claimed && (cooldown > 0 || wallet.checkin.bonus.count >= wallet.checkin.bonus.limit)}
           pending={daily ? collecting === daily._id : pending.has('checkin')} locked={busy}
           onPress={() => daily ? collect(daily) : run('checkin')} />
       </View>}
@@ -187,7 +190,7 @@ function EarnRewards() {
       <View onLayout={event => setTasksTop(event.nativeEvent.layout.y)} style={{ gap: 16 }}>
       {rows.length > 0 && <Text style={{ color: text, fontSize: 20, fontWeight: '700' }}>Earn Mint Coins</Text>}
       {rows.map(({ task, receipt }) => <SectionBoundary key={task._id} label="this task">
-        <TaskCard claim={!!receipt} task={task} pending={receipt ? collecting === receipt._id : pending.has(task._id)}
+        <TaskCard cooldown={cooldown} claim={!!receipt} task={task} pending={receipt ? collecting === receipt._id : pending.has(task._id)}
           busy={receipt ? !!busy : !!exclusive || pending.has(task._id) || (task.kind === 'ad' && !!busy)}
           submit={() => receipt ? collect(receipt) : run(task)} />
       </SectionBoundary>)}

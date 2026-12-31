@@ -16,7 +16,7 @@ export function useRewardClaims(wallet: Wallet | undefined, accept: (wallet: Wal
   const offers = new Map<string, Row>();
   for (const task of wallet?.tasks ?? []) {
     if (task.limit && (task.count ?? 0) >= task.limit) continue;
-    if (task.kind === 'manual' && !task.url && !['invite', 'share'].includes(task.builtin ?? '')) continue;
+    if (task.kind === 'manual' && !task.url && task.builtin !== 'share') continue;
     offers.set(task._id, { task });
   }
   for (const receipt of receipts) {
