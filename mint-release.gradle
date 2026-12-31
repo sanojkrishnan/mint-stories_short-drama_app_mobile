@@ -1,0 +1,39 @@
+// Keep the local test package separate from the Play application.
+def preview = project.hasProperty('mintPreview')
+def root = rootProject.projectDir.parentFile
+def credentials = ['MINT_UPLOAD_STORE_FILE', 'MINT_UPLOAD_STORE_PASSWORD', 'MINT_UPLOAD_ALIAS', 'MINT_UPLOAD_KEY_PASSWORD']
+def configured = credentials.every { System.getenv(it) }
+android {
+    if (!preview && configured) {
+        signingConfigs {
+            mintUpload {
+                storeFile file(System.getenv('MINT_UPLOAD_STORE_FILE'))
+                storePassword System.getenv('MINT_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('MINT_UPLOAD_ALIAS')
+                keyPassword System.getenv('MINT_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes.release {
+        if (preview) {
+            applicationIdSuffix '.preview'
+            signingConfig signingConfigs.debug
+        } else {
+            signingConfig signingConfigs.findByName('mintUpload')
+        }
+    }
+    if (preview) {
+        sourceSets.release.manifest.srcFile 'src/mintPreview/AndroidManifest.xml'
+        sourceSets.release.res.srcDir 'src/mintPreview/res'
+    }
+}
+def verifyMintRelease = tasks.register('verifyMintRelease', Exec) {
+    workingDir root
+    commandLine 'node', 'check-release.cjs'
+    doFirst {
+        if (!configured) throw new GradleException('Mint upload signing configuration missing')
+    }
+}
+if (!preview) {
+    tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn verifyMintRelease }
+}

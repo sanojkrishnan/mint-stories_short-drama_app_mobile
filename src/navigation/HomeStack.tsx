@@ -1,6 +1,7 @@
 import { SectionBoundary } from '../loading/SectionBoundary';
 import { DramaScreen } from '../drama/DramaScreen';
 import { createNativeStackNavigator, type NativeStackHeaderProps, type NativeStackScreenProps } from '@react-navigation/native-stack';
+import { opensPlayer } from '../player/PlayerTransition';
 import { PlayerScreen } from '../player/PlayerScreen';
 import type { Episode } from '../services/drama';
 import { HomeScreen } from '../home/HomeScreen';
@@ -9,6 +10,7 @@ import { SearchScreen } from '../catalogue/SearchScreen';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '../screens/ScreenHeader';
+import { colors } from '../theme/colors';
 
 type HomeRoutes = {
   Catalogue: undefined;
@@ -63,9 +65,13 @@ function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
       <Stack.Screen name="Drama" component={DramaScreen} options={{ title: 'Drama detail' }} />
       <Stack.Screen name="Player" component={PlayerScreen} options={({ route }) => ({
         headerShown: false,
+        presentation: !opensPlayer(route.params)
+          ? 'card' : 'transparentModal',
+        contentStyle: { backgroundColor: !opensPlayer(route.params)
+          ? colors.playerBlack : 'transparent' },
         // The pager has already moved a full screen for a manual swipe.
         animation: route.params.swipedToSeries || route.params.pickerSlide === false ? 'none'
-          : route.params.continued || route.params.pickerSlide ? 'slide_from_bottom' : 'fade',
+          : route.params.continued || route.params.pickerSlide ? 'slide_from_bottom' : 'none',
         animationTypeForReplace: 'push',
       })} />
     </Stack.Navigator>

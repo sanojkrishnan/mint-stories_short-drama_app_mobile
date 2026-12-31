@@ -4,6 +4,7 @@ import { useVip } from '../services/VipMembership';
 import { VipBadge } from '../screens/VipPlans';
 import { PlayerControls, usePlayerControls } from './PlayerControls';
 import { PlayerVip } from './PlayerVip';
+import { opensPlayer, PlayerTransition } from './PlayerTransition';
 import { useState } from 'react';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useIsFocused } from '@react-navigation/native';
@@ -19,18 +20,25 @@ import type { Episode } from '../services/drama';
 import type { SeriesTarget } from './useNextSeries';
 import { EpisodePlayer } from './EpisodePlayer';
 
-// Unmount the entire playback session on blur so expo-video releases its resources.
+// Release the playback session as soon as navigation loses focus.
 export function PlayerScreen(props: PlayerProps | ForYouProps) {
   const focused = useIsFocused();
-  return focused ? (
-    <PlayerControls continued={props.route.params?.continued}>
-      <FocusedPlayer {...props} />
-    </PlayerControls>
-  ) : null;
+  if (!focused) return null;
+  const params = props.route.params;
+  const animate = opensPlayer(params);
+  return (
+    <PlayerTransition animate={animate}>
+      {entered => (
+        <PlayerControls continued={params?.continued}>
+          <FocusedPlayer {...props} playbackActive={entered} />
+        </PlayerControls>
+      )}
+    </PlayerTransition>
+  );
 }
 
 // Keep navigation controls accessible over the full-screen video.
-function FocusedPlayer({ route, navigation }: PlayerProps | ForYouProps) {
+function FocusedPlayer({ route, navigation, playbackActive }: (PlayerProps | ForYouProps) & { playbackActive: boolean }) {
   usePreventScreenCapture(route.key);
   const { timer, opacity } = usePlayerControls();
   // Reclaim the menu space as the details button fades away.
@@ -50,7 +58,7 @@ function FocusedPlayer({ route, navigation }: PlayerProps | ForYouProps) {
     openEpisodes: () => void, options: { publish?: (target?: SeriesTarget) => void; onStarted?: () => void; opener?: Drama; automatic?: boolean }) {
     const { opener, onStarted, automatic = false } = options;
     const dramaId = opener?._id ?? series?.dramaId;
-    if (!dramaId) return null;
+    if (!playbackActive || !dramaId) return null;
     return <EpisodePlayer speed={speed} setSpeed={setSpeed} final={episode.episodeNumber === series?.total}
       publish={options.publish} introTitle={introduce && episode.episodeNumber === 1 ? series?.seriesTitle : undefined}
       key={episode._id} automatic={automatic} episode={episode} dramaId={dramaId} onStarted={() => { setIntroduce(false); onStarted?.(); }}

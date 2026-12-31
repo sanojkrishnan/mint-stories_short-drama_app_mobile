@@ -21,7 +21,9 @@ module.exports = function configure({ config }) {
   const iosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME?.trim() || client?.split('.').reverse().join('.');
   if (iosUrlScheme) plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme }]);
 
-  const android = { ...config.android, allowBackup: false,
+  plugins.push('./withMintRelease');
+  const android = { ...config.android, versionCode: 1, allowBackup: false,
+    blockedPermissions: ['android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.SYSTEM_ALERT_WINDOW'],
     package: process.env.ANDROID_PACKAGE_NAME?.trim() || config.android?.package || 'com.voxmint.mintstories' };
   const ios = { ...config.ios };
   if (process.env.ANDROID_GOOGLE_SERVICES_FILE) android.googleServicesFile = process.env.ANDROID_GOOGLE_SERVICES_FILE;
