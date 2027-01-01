@@ -4,7 +4,8 @@ import { useVip } from '../services/VipMembership';
 import { VipBadge } from '../screens/VipPlans';
 import { PlayerControls, usePlayerControls } from './PlayerControls';
 import { PlayerVip } from './PlayerVip';
-import { opensPlayer, PlayerTransition } from './PlayerTransition';
+import { opensPlayer } from './playerRoute';
+import { PlayerTransition } from './PlayerTransition';
 import { useState } from 'react';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useIsFocused } from '@react-navigation/native';
@@ -46,7 +47,7 @@ function FocusedPlayer({ route, navigation, playbackActive }: (PlayerProps | For
   const insets = useSafeAreaInsets();
   const { pass, profile } = useVip();
   const canPurchase = usePurchaseAccess();
-  const [introduce, setIntroduce] = useState(Boolean(route.params?.continued));
+  const [introduced, setIntroduced] = useState<string>();
   const [speed, setSpeed] = useState(1);
   const [store, setStore] = useState<'vip' | 'coins'>();
   const [vipExpiry, setVipExpiry] = useState('');
@@ -60,8 +61,8 @@ function FocusedPlayer({ route, navigation, playbackActive }: (PlayerProps | For
     const dramaId = opener?._id ?? series?.dramaId;
     if (!playbackActive || !dramaId) return null;
     return <EpisodePlayer speed={speed} setSpeed={setSpeed} final={episode.episodeNumber === series?.total}
-      publish={options.publish} introTitle={introduce && episode.episodeNumber === 1 ? series?.seriesTitle : undefined}
-      key={episode._id} automatic={automatic} episode={episode} dramaId={dramaId} onStarted={() => { setIntroduce(false); onStarted?.(); }}
+      publish={options.publish} introTitle={series?.continued && introduced !== dramaId && episode.episodeNumber === 1 ? series.seriesTitle : undefined}
+      key={episode._id} automatic={automatic} episode={episode} dramaId={dramaId} onStarted={() => { setIntroduced(dramaId); onStarted?.(); }}
       setQualityControl={setQualityControl}
       coverUrl={opener?.coverUrl ?? series?.coverUrl} synopsis={opener?.synopsis ?? series?.synopsis} openEpisodes={openEpisodes}
       initialPosition={episode.episodeNumber === series?.episodeNumber ? series.positionSeconds : 0}
@@ -73,7 +74,7 @@ function FocusedPlayer({ route, navigation, playbackActive }: (PlayerProps | For
       <View style={{ flex: 1, overflow: 'hidden', borderBottomLeftRadius: 22, borderBottomRightRadius: 22 }}>
         <OfferDrawerHost>
           <StatusBar barStyle="light-content" />
-          {series ? <EpisodePager featuredCoverUrl={series.featuredCoverUrl} eligible={series.eligible} requiresUnlock={series.requiresUnlock} coverUrl={series.coverUrl} title={series.seriesTitle}
+          {series ? <EpisodePager key={series.dramaId} continued={series.continued} featuredCoverUrl={series.featuredCoverUrl} eligible={series.eligible} requiresUnlock={series.requiresUnlock} coverUrl={series.coverUrl} title={series.seriesTitle}
             dramaId={series.dramaId} back={navigation.goBack} episodes={series.episodes}
             total={series.total} initialNumber={series.episodeNumber} renderPlayer={renderPlayer} />
             : <ForYouPager renderPlayer={renderPlayer} />}

@@ -75,7 +75,7 @@ sequenceDiagram
     Player->>API: Request playback again after grant
   end
   API-->>Player: Signed HLS URL and playback metadata
-  Player->>API: Signed playlists and segments
+  Player->>Delivery: Signed playlists and segments from returned URL
   Player->>API: Social start, watch samples and history
 ~~~
 
@@ -117,7 +117,7 @@ All paths are relative to **/api/v1**. A colon marks a path parameter and *asset
 | POST | `/episodes/:episodeId/share` | Viewer | social.ts | [social](../backend/src/routes/social.routes.js) |
 | GET | `/episodes/:episodeId/social` | Viewer | API only | [social](../backend/src/routes/social.routes.js) |
 | POST | `/episodes/:episodeId/social/start` | Viewer | social.ts | [social](../backend/src/routes/social.routes.js) |
-| GET | `/episodes/:episodeId/stream/*asset` | Signed URL | Native HLS player | [playback](../backend/src/routes/playback.routes.js) |
+| GET | `/episodes/:episodeId/stream/*asset` | Local signed URL | Native HLS player | [playback](../backend/src/routes/playback.routes.js) |
 | POST | `/favorites/:dramaId` | Viewer | drama.ts / library.ts | [user](../backend/src/routes/user.routes.js) |
 | DELETE | `/favorites/:dramaId` | Viewer | drama.ts / library.ts | [user](../backend/src/routes/user.routes.js) |
 | GET | `/for-you` | Viewer | API only | [release](../backend/src/routes/release.routes.js) |
@@ -322,3 +322,9 @@ For the store build, supply production settings outside version control. A local
 Run **node check-release.cjs** and then **.\build-android.ps1 Play**. The script loads the local upload credential under the Windows user that created it. Store builds produce android/app/build/outputs/bundle/release/app-release.aab. The private keystore and Windows encrypted password stay outside the project. Keep a separately encrypted backup of the keystore and a recoverable password in an approved vault. The Windows encrypted file alone is not a portable backup. Never upload the private key to source control.
 
 Use assets/play-store-icon.png for the listing. The store applies its own mask. The device launcher chooses the adaptive shape. Verify the signed bundle in internal testing with Play App Signing, register the app signing certificate with sign-in providers and check login, ads, purchase restoration, notifications, playback and account deletion. Complete the privacy policy, account deletion web link, data safety, content rating, ads declaration, target audience, review access, screenshots and feature graphic in Play Console. Check the target API and native library compatibility shown there before rollout.
+
+## Media URL renewal
+
+Pass the play response URL unchanged to Expo Video. It points to the local API during normal development or to a separate Worker in production. Never attach app authentication headers to the returned URL or log the query. Only the API knows the Worker origin.
+
+VideoSurface schedules reauthorization ten seconds before expiry during active playback. It defers while paused and lets the separate membership timer handle VIP expiry. EpisodePlayer preserves WatchProgress and X-Playback-Id across the native source replacement. A renewal cannot request another automatic debit. Playback errors use the existing retry UI. Verify long playback, pause, seeking, backgrounding and PiP on actual devices before shipping. See [media flow](../docs/EDGE_MEDIA_ARCHITECTURE.md) and [local verification](../docs/EDGE_MEDIA_LOCAL_TESTING.md).

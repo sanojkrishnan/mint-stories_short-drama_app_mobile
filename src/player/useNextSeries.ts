@@ -1,5 +1,6 @@
 import { showErrorAlert } from '../loading/useErrorAlert';
 import { useEffect, useRef, useState } from 'react';
+import { seriesHandoff } from './playerRoute';
 import { usePlayerControls } from './PlayerControls';
 import { useNavigation } from '@react-navigation/native';
 import type { PlayerProps } from '../navigation/HomeStack';
@@ -43,44 +44,45 @@ export async function prepareEpisodes(drama: Drama, signal: AbortSignal, continu
     eligible, requiresUnlock, episodeNumber: 1, positionSeconds: 0, continued };
 }
 
-export type SeriesTarget = { title: string; start: () => void };
+export type SeriesTarget = { title: string; coverUrl?: string; automatic: boolean; start: () => void };
 
 // Discard late continuations if the viewer replays, changes episode or leaves.
 export function useNextSeries(dramaId: string, final: boolean, publish?: (target?: SeriesTarget) => void) {
   const { timer } = usePlayerControls();
   const navigation = useNavigation<PlayerProps['navigation']>();
   const [message, setMessage] = useState('');
-  const navigating = useRef(false);
   const active = useRef(0);
-  const prepared = useRef<ReturnType<typeof loadContinuation> | null>(null);
+  const prepared = useRef<Promise<SeriesTarget | null | undefined> | null>(null);
 
   // Prefetch one recommendation while the last episode plays.
   useEffect(() => {
     if (!final) return;
     const controller = new AbortController();
-    prepared.current = loadContinuation(dramaId, controller.signal);
-    void prepared.current.then(next => {
-      if (next && !controller.signal.aborted) publish?.({ title: next.seriesTitle, start: () => continueSeries(true) });
+    prepared.current = loadContinuation(dramaId, controller.signal).then(next => {
+      if (controller.signal.aborted) return undefined;
+      if (!next) return next;
+      const start = seriesHandoff(navigation, next, controller.signal, timer.advance);
+      const target = { title: next.seriesTitle, coverUrl: next.coverUrl, start, automatic: false };
+      publish?.(target);
+      return target;
     });
     return () => {
       publish?.(undefined);
       active.current++;
       controller.abort();
     };
-  }, [final, dramaId, publish]);
+  }, [final, dramaId, publish, navigation, timer]);
 
   // Keep the replay control available when the category has been exhausted.
-  async function continueSeries(swipedToSeries = false) {
+  async function continueSeries() {
     const attempt = ++active.current;
     setMessage('Finding the next series...');
     const next = await prepared.current;
     if (attempt !== active.current || !navigation.isFocused()) return;
-    if (navigating.current) return;
     if (next) {
-      navigating.current = true;
-      navigation.replace('Player', { ...next, swipedToSeries });
-    }
-    else {
+      setMessage('');
+      publish?.({ ...next, automatic: true });
+    } else {
       timer.stop();
       if (next === undefined) showErrorAlert('Could not load the next series. Check your connection and replay to retry.');
       setMessage(next === undefined ? '' : 'No other series is available. Tap play to watch again.');

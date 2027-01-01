@@ -116,17 +116,6 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
     return () => controller.abort();
   }, [episodeId, attempt, autoUnlock]);
 
-  // Reauthorize long playback once per URL, keeping progress and the same playback ID.
-  useEffect(() => {
-    if (!source || failure || suspended || !rendered || !source.playbackId) return;
-    const expiry = Date.parse(source.expiresAt);
-    if (!Number.isFinite(expiry) || (source.vipUntil && Date.parse(source.vipUntil) <= expiry + 1000)) return;
-    const remaining = expiry - Date.now();
-    if (remaining < 10000 && attempt > 0) return;
-    const timeout = setTimeout(retry, Math.max(0, remaining - 10000));
-    return () => clearTimeout(timeout);
-  }, [source, failure, suspended, rendered]);
-
   // Refresh access when the current VIP pass expires during playback.
   useEffect(() => {
     if (!source?.vipUntil) return;
@@ -191,7 +180,7 @@ export function EpisodePlayer({ speed, setSpeed, vipExpiry, final, publish, intr
   return <>
     {source && <EpisodeTransition ready={rendered}><VideoSurface rendered={rendered} speed={speed} onFirstFrame={revealVideo} synopsis={synopsis}
       title={episode.title?.trim() || 'Episode ' + episode.episodeNumber}
-      source={source} session={{ progress, dramaId, episodeNumber, thumbnailUrl: episode.thumbnailUrl, playbackId: source.playbackId }} onError={showPlaybackError}
+      source={source} renew={retry} session={{ progress, dramaId, episodeNumber, thumbnailUrl: episode.thumbnailUrl, playbackId: source.playbackId }} onError={showPlaybackError}
       next={final ? continuation.continueSeries : next} replay={replay} wantsPlayback={wantsPlayback} suspended={suspended || choosingQuality} /></EpisodeTransition>}
     {!rendered && <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Show controls" onPress={timer.reveal}>
       <VideoLoader />

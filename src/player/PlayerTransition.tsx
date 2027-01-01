@@ -1,14 +1,8 @@
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing } from 'react-native';
-import type { PlayerProps } from '../navigation/HomeStack';
 
 const duration = 300;
-
-// Episode changes already have their own pager or series transition.
-export function opensPlayer(params?: PlayerProps['route']['params']) {
-  return !!params && !params.continued && !params.swipedToSeries && params.pickerSlide === undefined;
-}
 
 // Run the entire screen transition on the UI thread after the first layout.
 export function PlayerTransition({ animate, children }: {

@@ -1,3 +1,4 @@
+import { renewalDelay } from './renewalDelay';
 import { PausedIcon, VideoBlurTarget } from './PlaybackIcon';
 import { PlaybackDetails } from './PlaybackDetails';
 import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react';
@@ -30,13 +31,14 @@ type Props = {
   onError: () => void;
   next: () => void;
   replay: () => void;
+  renew: () => void;
   wantsPlayback: RefObject<boolean>;
   suspended: boolean;
 };
 
 // Bind controls to the native player for the lifetime of one signed URL.
 export function VideoSurface({ rendered, speed, title, synopsis, onFirstFrame, source, session,
-  onError, next, replay, suspended, wantsPlayback }: Props) {
+  onError, next, replay, renew, suspended, wantsPlayback }: Props) {
   const player = useVideoPlayer({ uri: source.url, contentType: 'hls' }, initializePlayer);
   const [boost, setBoost] = useState(false);
   const { hidden, timer, scrubbing } = usePlayerControls();
@@ -54,6 +56,16 @@ export function VideoSurface({ rendered, speed, title, synopsis, onFirstFrame, s
   const picture = usePictureInPicture();
   const autoPicture = picture.allowed && rendered && !suspended && isPlaying;
   const foreground = usePlaybackProgress(player, status, session, picture.active);
+  // Keep one renewal deadline per URL. Paused and finished players need no periodic requests.
+  const loadedAt = useRef(Date.now());
+  useEffect(() => {
+    if (!rendered || !isPlaying || suspended || (!foreground && !picture.active)) return;
+    const delay = renewalDelay(source, loadedAt.current, Date.now());
+    if (delay === undefined) return;
+    const timeout = setTimeout(renew, delay);
+    return () => clearTimeout(timeout);
+  }, [source, rendered, isPlaying, suspended, foreground, picture.active, renew]);
+
   // Release the temporary rate on interruption even if the finger never lifts.
   useEffect(() => {
     if (suspended || !foreground || picture.active || scrubbing || !isPlaying) setBoost(false);

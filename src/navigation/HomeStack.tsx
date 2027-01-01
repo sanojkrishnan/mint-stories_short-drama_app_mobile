@@ -1,7 +1,7 @@
 import { SectionBoundary } from '../loading/SectionBoundary';
 import { DramaScreen } from '../drama/DramaScreen';
 import { createNativeStackNavigator, type NativeStackHeaderProps, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { opensPlayer } from '../player/PlayerTransition';
+import { opensPlayer } from '../player/playerRoute';
 import { PlayerScreen } from '../player/PlayerScreen';
 import type { Episode } from '../services/drama';
 import { HomeScreen } from '../home/HomeScreen';
@@ -18,7 +18,7 @@ type HomeRoutes = {
   Saved: undefined;
   Search: undefined;
   Drama: { dramaId: string };
-  Player: { eligible: number[]; requiresUnlock: number[]; continued?: boolean; swipedToSeries?: boolean; pickerSlide?: boolean; seriesTitle?: string; featuredCoverUrl?: string; coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
+  Player: { eligible: number[]; requiresUnlock: number[]; continued?: boolean; pickerSlide?: boolean; seriesTitle?: string; featuredCoverUrl?: string; coverUrl?: string; synopsis?: string; dramaId: string; episodes: Episode[]; total: number; episodeNumber: number; positionSeconds: number };
 };
 
 export type HomeProps = NativeStackScreenProps<HomeRoutes, 'Catalogue'>;
@@ -69,10 +69,8 @@ function StoryStack({ start }: { start: 'Catalogue' | 'Browse' | 'Saved' }) {
           ? 'card' : 'transparentModal',
         contentStyle: { backgroundColor: !opensPlayer(route.params)
           ? colors.playerBlack : 'transparent' },
-        // The pager has already moved a full screen for a manual swipe.
-        animation: route.params.swipedToSeries || route.params.pickerSlide === false ? 'none'
-          : route.params.continued || route.params.pickerSlide ? 'slide_from_bottom' : 'none',
-        animationTypeForReplace: 'push',
+        // Series changes stay inside this route. Only a For You picker jump slides the screen.
+        animation: route.params.pickerSlide ? 'slide_from_bottom' : 'none',
       })} />
     </Stack.Navigator>
   );

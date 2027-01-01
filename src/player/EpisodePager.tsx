@@ -1,14 +1,12 @@
 import { useErrorAlert } from '../loading/useErrorAlert';
 import { ReloadPlayback } from './PlaybackIcon';
-import { usePagerLayout } from './usePagerLayout';
+import { useEpisodePaging } from './useEpisodePaging';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SeriesTarget } from './useNextSeries';
-import { SeriesIntro } from './SeriesIntro';
-import { usePageSettlement } from './usePageSettlement';
+import { SeriesPreview } from './SeriesPreview';
 import { useEpisodeWindow } from './useEpisodeWindow';
 import { VideoLoader } from '../loading/VideoLoader';
-import { Pressable, FlatList, StyleSheet, Text, View,
-  type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, FlatList, StyleSheet, Text, View } from 'react-native';
 import { getEpisodeAccess, type Episode } from '../services/drama';
 import { colors } from '../theme/colors';
 import { ControlLayer, usePlayerControls } from './PlayerControls';
@@ -21,6 +19,7 @@ type Props = {
   eligible: number[];
   requiresUnlock: number[];
   title?: string;
+  continued?: boolean;
   featuredCoverUrl?: string;
   coverUrl?: string;
   dramaId: string;
@@ -32,21 +31,17 @@ type Props = {
 };
 
 // Give every episode number a page, including gaps in the ready catalogue.
-export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCoverUrl, title, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
+export function EpisodePager({ continued, eligible, requiresUnlock, coverUrl, featuredCoverUrl, title, dramaId, episodes, total, initialNumber, back, renderPlayer }: Props) {
   const { timer, scrubbing, drawerActive } = usePlayerControls();
-  const target = useRef<number | null>(null);
   const [accessState, setAccessState] = useState<'idle' | 'loading' | 'failed'>('idle');
   useErrorAlert(accessState === 'failed' && 'Could not check episode access. Please try again.');
   const [following, setFollowing] = useState<SeriesTarget>();
   const [current, setCurrent] = useState(initialNumber);
-  const [sliding, setSliding] = useState(false);
   const [picking, setPicking] = useState(false);
   const [selection, setSelection] = useState<Selection>();
 
   const [unpaid, setUnpaid] = useState(requiresUnlock);
   const [numbers, setNumbers] = useState(eligible);
-  const dragOrigin = useRef<number | null>(null);
-  const [automaticTarget, setAutomaticTarget] = useState<number>();
   const [pending, setPending] = useState<number>();
   const request = useRef<AbortController | null>(null);
 
@@ -97,69 +92,18 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
 
   const { available, failed, loading, retry } = useEpisodeWindow(dramaId, current, episodes, total);
   const count = Math.max(total, initialNumber, episodes.at(-1)?.episodeNumber ?? 0);
-  const currentIndex = numbers.indexOf(current);
-  const { list, height, measure, contentReady, checkOffset, cancelAlignment } = usePagerLayout<number>(currentIndex);
+  const { list, height, measure, contentReady, layout, settle, observeSlide, beginDrag,
+    advanceToSeries, move, sliding, automaticTarget } = useEpisodePaging({
+    numbers, current, count, following,
+    select: number => { setAccessState('idle'); setCurrent(number); },
+    interrupt: () => { setSelection(undefined); setPending(undefined); },
+  });
   const missing = !available.has(current) && (!loading || failed);
 
   // Never leave navigation hidden when fetching the next page fails.
   useEffect(() => {
     if (missing) timer.stop();
   }, [missing, timer]);
-
-  // Compute offsets for distant jumps without rendering intermediate players.
-  function layout(_: unknown, index: number) {
-    return { length: height, offset: height * index, index };
-  }
-
-  // Select the page where native vertical paging stopped.
-  function finishSwipe(index: number) {
-    if (scrubbing || drawerActive) return;
-    if (dragOrigin.current === null && target.current === null) return;
-    target.current = null;
-    setSliding(false);
-    if (following && index === numbers.length && dragOrigin.current === count && current === count) {
-      dragOrigin.current = null;
-      setSliding(true);
-      following.start();
-      return;
-    }
-    const selected = numbers[index] ?? current;
-    if (dragOrigin.current !== null) {
-      setAutomaticTarget(selected === dragOrigin.current + 1 ? selected : undefined);
-      dragOrigin.current = null;
-    }
-    setAccessState('idle');
-    setCurrent(selected);
-  }
-
-  const settle = usePageSettlement(height, finishSwipe);
-
-  // Some native programmatic scrolls finish without a momentum event.
-  function observeSlide(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    checkOffset(event);
-    settle.observe(event);
-    const destination = target.current;
-    if (!destination) return;
-    const distance = event.nativeEvent.contentOffset.y - numbers.indexOf(destination) * height;
-    if (Math.abs(distance) <= 1) {
-      target.current = null;
-      setSliding(false);
-      setCurrent(destination);
-    }
-  }
-
-  // Let a manual drag override automatic advancement.
-  function beginDrag() {
-    setSelection(undefined);
-    cancelAlignment();
-    settle.begin();
-    dragOrigin.current = current;
-    setAutomaticTarget(undefined);
-    timer.reveal();
-    setPending(undefined);
-    target.current = null;
-    setSliding(false);
-  }
 
   // Use native paging for autoplay and a single directional slide for picker jumps.
   function selectEpisode(number: number, automatic = false, animate = false) {
@@ -169,15 +113,8 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
     setAccessState('idle');
     setPicking(false);
     if (number === current) return;
-    cancelAlignment();
-    dragOrigin.current = null;
-    setAutomaticTarget(automatic && number === current + 1 ? number : undefined);
-    const adjacent = automatic && Math.abs(index - currentIndex) === 1;
     setSelection(animate ? { from: current, to: number, thumbnail: available.get(current)?.thumbnailUrl } : undefined);
-    setSliding(adjacent);
-    target.current = adjacent ? number : null;
-    if (!adjacent) setCurrent(number);
-    list.current?.scrollToIndex({ index, animated: adjacent });
+    move(number, index, automatic);
   }
 
   // Wait until FlatList has received the newly eligible page before scrolling.
@@ -221,10 +158,12 @@ export function EpisodePager({ eligible, requiresUnlock, coverUrl, featuredCover
 
   return (
     <View style={styles.container} onLayout={measure}>
+      {!height && continued && title && <SeriesPreview title={title} coverUrl={coverUrl} />}
       {height > 0 && (
         <FlatList scrollEnabled={!scrubbing && !drawerActive} ref={list} onContentSizeChange={contentReady} data={numbers} pagingEnabled initialScrollIndex={eligible.indexOf(initialNumber)}
           ListFooterComponent={following && current === count ?
-            <View style={{ height }}><SeriesIntro title={following.title} loading /></View> : undefined}
+            <SeriesPreview height={height} title={following.title} coverUrl={following.coverUrl}
+              advance={following.automatic && !picking && !scrubbing && !drawerActive ? advanceToSeries : undefined} /> : undefined}
           initialNumToRender={3} windowSize={3} getItemLayout={layout} renderItem={renderPage}
           onScroll={observeSlide} scrollEventThrottle={16} onScrollBeginDrag={beginDrag}
           onScrollEndDrag={settle.release} onMomentumScrollEnd={settle.finish} showsVerticalScrollIndicator={false} bounces={false} />
